@@ -9,13 +9,15 @@ const SiteHeader = require('../js/header.js');
 const site = path.join(__dirname, '..');
 const pages = ['index.html', 'katalog.html', 'showroom.html']
   .concat(fs.readdirSync(path.join(site, 'categories')).map(f => 'categories/' + f));
+// The two legal pages: the policy and, since 2026-12-07, the consent of its own (152-ФЗ since 1.09.2025).
+const legal = ['privacy.html', 'soglasie.html'];
 
 test('between pages: every page opts in inline, before its stylesheets; the header stays out of it', () => {
   const tokens = fs.readFileSync(path.join(site, 'css', 'tokens.css'), 'utf8');
   assert.match(tokens, /::view-transition-old\(card-photo\)/);
   assert.doesNotMatch(tokens, /@view-transition \{/, 'from a stylesheet the switch comes too late for the first render');
   assert.doesNotMatch(fs.readFileSync(path.join(site, 'css', 'header.css'), 'utf8'), /view-transition/);
-  pages.concat('privacy.html').forEach(p => {
+  pages.concat(legal).forEach(p => {
     const html = fs.readFileSync(path.join(site, p), 'utf8');
     const rule = html.indexOf('<style>@view-transition { navigation: auto; }</style>');
     assert.ok(rule > 0 && rule < html.indexOf('css/tokens.css'), p);
@@ -25,7 +27,7 @@ test('between pages: every page opts in inline, before its stylesheets; the head
 test('between pages: a browser without them gets the fade, only when it came from this origin', () => {
   const head = fs.readFileSync(path.join(site, 'index.html'), 'utf8').match(/<script>(if \(!\('onpagereveal'[^<]*)<\/script>/);
   assert.ok(head, 'index.html carries the script');
-  pages.concat('privacy.html').forEach(p => {
+  pages.concat(legal).forEach(p => {
     const html = fs.readFileSync(path.join(site, p), 'utf8');
     const script = html.indexOf(head[0]);
     assert.ok(script > 0 && script < html.indexOf('css/tokens.css'), p);
@@ -186,7 +188,7 @@ const GROUPS = [
   ['Спа и бассейны', ['Спа зоны', 'Хаммамы', 'Бассейны']],
 ];
 // One header on every page but the showroom: the home page has the same header as the other 15.
-const headerPages = pages.filter(p => p !== 'showroom.html').concat(['privacy.html']);
+const headerPages = pages.filter(p => p !== 'showroom.html').concat(legal);
 
 test('every page: the header is «Изделия» (a panel with all 13 directions in five groups), Готовые изделия, Шоурум (a panel: the house, the way in, its rooms), Контакты', () => {
   headerPages.forEach(page => {
@@ -744,7 +746,7 @@ test('the site-only directions: their own page and photos, the offer form for th
 });
 
 test('every page but the showroom has the footer: directions, contacts, VK and the privacy link', () => {
-  pages.filter(p => p !== 'showroom.html').concat(['privacy.html']).forEach(page => {
+  pages.filter(p => p !== 'showroom.html').concat(legal).forEach(page => {
     const html = fs.readFileSync(path.join(site, page), 'utf8');
     const footer = html.slice(html.indexOf('<footer class="site-footer">'), html.indexOf('</footer>'));
     assert.ok(footer.length > 0, page);
@@ -764,10 +766,11 @@ test('the privacy policy page: the old site text, from «Город Москва
   assert.ok(html.includes('<h2>9. Заключительные положения</h2>'));
   assert.ok(html.includes('<p>Дата размещения: 17.01.2022</p>'));
   const article = html.slice(html.indexOf('<article'), html.indexOf('</article>'));
-  assert.ok(html.includes('<p>Редакция от 16.11.2026</p>'));
+  assert.ok(html.includes('<p>Редакция от 07.12.2026</p>'));
   // 8.6 (2026-11-16, the owner): AR uses the camera inside the browser or the system, the site never gets it
   assert.ok(html.includes('<p>8.6. Режим дополненной реальности (AR)'));
-  assert.equal((article.match(/<(p|h2)>/g) || []).length, 59);
+  // 3.5 the files and the room photo, 8.7 the room photo (2026-12-07)
+  assert.equal((article.match(/<(p|h2)>/g) || []).length, 61);
 });
 
 test('the offer form lists every direction of the site, the three new ones included', () => {
@@ -811,11 +814,11 @@ test('the privacy policy: e-mails, site addresses and phones are links, as on th
   const links = [...article.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map(m => [m[1], m[2]]);
   const by = prefix => links.filter(([href]) => href.startsWith(prefix));
   // One mailbox since 2026-11-12 (the owner): sayan-mramor@yandex.ru instead of info@ and sales@sayanmramor.ru.
-  assert.equal(by('mailto:').length, 5);
+  assert.equal(by('mailto:').length, 6);
   by('mailto:').forEach(([href, text]) => assert.equal(href, 'mailto:sayan-mramor@yandex.ru', text));
   assert.equal(by('https://sayanmramor.ru/').length, 7);
   assert.equal(by('tel:+74952155145').length, 2);
-  assert.equal(links.length, 14);
+  assert.equal(links.length, 15);
   // No other text became a link.
   links.forEach(([, text]) => assert.match(text, /^sayan-mramor@yandex\.ru$|^https:\/\/sayanmramor\.ru\/?$|^\+ ?7\(495\)215-51-45$/));
   assert.doesNotMatch(html, /(info|sales)@sayanmramor\.ru/, 'the old addresses are gone');
@@ -1472,7 +1475,7 @@ test('css/header.css: the header and its buttons in one file; its tokens are css
 
 test('every page asks for its own CSS / JS by content: ?v= the file\'s hash, so a browser holding an old copy (Telegram\'s, 2026-10-19) fetches the new one; run scripts/stamp_assets.js after editing css/ or js/', () => {
   const Stamp = require('../scripts/stamp_assets.js');
-  assert.equal(Stamp.pages().length, 19);   // 19 since «Камень» (kamen.html, 2026-11-02)
+  assert.equal(Stamp.pages().length, 20);   // 19 since «Камень» (kamen.html, 2026-11-02), 20 with the consent (soglasie.html, 2026-12-07)
   Stamp.pages().forEach(page => {
     const html = fs.readFileSync(path.join(site, page), 'utf8');
     const links = [...html.matchAll(Stamp.ASSET)];
@@ -1524,14 +1527,14 @@ test('the tab icon: the old site\'s own favicon (2026-10-14, the owner: «воз
   const icon = path.join(site, 'assets', 'brand', 'favicon.ico');
   assert.ok(fs.existsSync(icon));
   assert.deepEqual([...fs.readFileSync(icon).subarray(0, 6)], [0, 0, 1, 0, 3, 0], 'an .ico holding three sizes');
-  const pages = ['index.html', 'katalog.html', 'privacy.html', 'showroom.html', ...fs.readdirSync(path.join(site, 'categories')).filter(f => f.endsWith('.html')).map(f => 'categories/' + f)];
-  assert.equal(pages.length, 17);
+  const pages = ['index.html', 'katalog.html', 'privacy.html', 'soglasie.html', 'showroom.html', ...fs.readdirSync(path.join(site, 'categories')).filter(f => f.endsWith('.html')).map(f => 'categories/' + f)];
+  assert.equal(pages.length, 18);
   pages.forEach(p => assert.match(fs.readFileSync(path.join(site, p), 'utf8'), /<\/title>\r?\n<link rel="icon" href="\/sayanmramor-site\/assets\/brand\/favicon\.ico">/, p));
   assert.match(fs.readFileSync(path.join(site, 'assets', 'brand', 'SOURCES.md'), 'utf8'), /https:\/\/sayanmramor\.ru\/favicon\.ico/);
 });
 
 test('one design system: every page loads css/tokens.css first, before any other stylesheet', () => {
-  const pages = ['index.html', 'katalog.html', 'privacy.html', 'showroom.html', ...fs.readdirSync(path.join(site, 'categories')).filter(f => f.endsWith('.html')).map(f => 'categories/' + f)];
+  const pages = ['index.html', 'katalog.html', 'privacy.html', 'soglasie.html', 'showroom.html', ...fs.readdirSync(path.join(site, 'categories')).filter(f => f.endsWith('.html')).map(f => 'categories/' + f)];
   pages.forEach(p => {
     const sheets = [...fs.readFileSync(path.join(site, p), 'utf8').matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m => m[1]);
     assert.equal(sheets[0].replace(/\?v=[0-9a-f]{8}$/, ''), '/sayanmramor-site/css/tokens.css', p);
@@ -1590,7 +1593,7 @@ test('the phone menu: «Готовые изделия» and «Контакты»
 // ---- The page holds still on a phone (2026-10-20, the owner: «чтобы нельзя было приближать
 // отдалять, вправо влево»): no pinch or double-tap zoom, no sideways drift of the page.
 test('every page: the viewport is fixed at the phone\'s width -- no zoom', () => {
-  pages.concat(['privacy.html']).forEach(page => {
+  pages.concat(legal).forEach(page => {
     const html = fs.readFileSync(path.join(site, page), 'utf8');
     const meta = html.match(/<meta name="viewport" content="([^"]*)">/);
     assert.ok(meta, page);
@@ -1872,7 +1875,7 @@ test('the receipt has a chip for the fork or the catalogue, so the chips match �
   assert.equal(OfferForm.betweenChip({ direction: 'gotovye-izdeliya', current: 'katalog' }).label, 'Каталог');
   assert.equal(OfferForm.betweenChip({ direction: 'gotovye-izdeliya', current: 1, piece: { kind: 'katalog' } }).value, 'Из каталога');
   const src = fs.readFileSync(path.join(site, 'js', 'offer-form.js'), 'utf8');
-  assert.equal(src.split("'Даю своё согласие на обработку моих персональных данных ('").length - 1, 2);
+  assert.equal(src.split("'Даю своё согласие на '").length - 1, 2);
   assert.doesNotMatch(src, /'даю свое согласие/);
 });
 
@@ -1990,7 +1993,7 @@ test('the stone window does not repeat the price sentence (it has the price row)
 test('the GitHub Pages copy sends visitors to sayanmramor.ru (2026-11-16, the owner): every page, first thing after the charset; the domain build strips it', () => {
   const all = fs.readdirSync(site).filter(f => f.endsWith('.html'))
     .concat(fs.readdirSync(path.join(site, 'categories')).filter(f => f.endsWith('.html')).map(f => 'categories/' + f));
-  assert.equal(all.length, 19);
+  assert.equal(all.length, 20);   // with the consent page (2026-12-07)
   all.forEach(page => {
     const html = fs.readFileSync(path.join(site, page), 'utf8');
     const head = html.slice(0, html.indexOf('<style>'));
@@ -2100,4 +2103,23 @@ test('lead.php takes the room photos only as checked JPEGs and never keeps them'
   assert.match(php, /Фото помещения: во вложении \(клиент сам приложил к заявке\)/);
   // nothing of a request is ever written anywhere: no copy, no log
   assert.doesNotMatch(php, /move_uploaded_file|copy\(|error_log\(|file_put_contents\(/);
+});
+
+// ---- «Примерить на фото» (2026-12-07): the room photo in the policy, and the consent as a page of its own
+// (152-ФЗ art. 9 since 1.09.2025: the consent is a document apart from the policy).
+const read = p => fs.readFileSync(path.join(site, p), 'utf8');
+test('the consent is a page of its own, and every consent box links it', () => {
+  const s = read('soglasie.html');
+  ['ООО «Саянмрамор»', '9715349460', '1197746382569', 'фотография помещения', 'не дольше 1 года', 'sayan-mramor@yandex.ru', 'privacy.html']
+    .forEach(w => assert.ok(s.includes(w), w));
+  assert.equal((read('js/offer-form.js').match(/soglasie\.html/g) || []).length, 2);
+  assert.match(s, /<h1>Согласие на обработку персональных данных<\/h1>/);
+  assert.match(read('scripts/build_domain.js'), /const PAGES = \[[^\]]*'soglasie\.html'/, 'in the sitemap');
+});
+test('the policy tells about the room photo', () => {
+  const p = read('privacy.html');
+  ['фотография помещения', 'без геоданных', 'только сотрудники', 'отдельного письменного разрешения', 'не дольше 1 года с даты заявки']
+    .forEach(w => assert.ok(p.includes(w), w));
+  assert.match(p, /Редакция от \d\d\.\d\d\.2026/);
+  assert.doesNotMatch(read('soglasie.html'), /—/);   // the old clauses of the policy stay as they were
 });

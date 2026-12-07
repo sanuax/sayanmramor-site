@@ -129,7 +129,9 @@
       el(doc, 'div', { className: 'offer-consent' }, [
         consent,
         el(doc, 'label', { htmlFor: id('consent') }, [
-          doc.createTextNode('Даю своё согласие на обработку моих персональных данных ('),
+          doc.createTextNode('Даю своё согласие на '),
+          el(doc, 'a', { href: '/sayanmramor-site/soglasie.html', textContent: 'обработку моих персональных данных' }),
+          doc.createTextNode(' ('),
           el(doc, 'a', { href: '/sayanmramor-site/privacy.html', textContent: 'политика конфиденциальности' }),
           doc.createTextNode(')'),
         ]),
@@ -593,7 +595,9 @@
         el(doc, 'div', { className: 'offer-consent talk-consent' }, [
           consent,
           el(doc, 'label', { htmlFor: id('consent') }, [
-            doc.createTextNode('Даю своё согласие на обработку моих персональных данных ('),
+            doc.createTextNode('Даю своё согласие на '),
+            el(doc, 'a', { href: '/sayanmramor-site/soglasie.html', textContent: 'обработку моих персональных данных' }),
+            doc.createTextNode(' ('),
             el(doc, 'a', { href: '/sayanmramor-site/privacy.html', textContent: 'политика конфиденциальности' }),
             doc.createTextNode(')'),
           ]),

@@ -35,7 +35,7 @@ const REWRITES = [
 const LEFTOVER = /\/sayanmramor-(site|calculator)\/|sanuax\.github\.io|["'`]sayanmramor-calculator\.html/;
 
 // Pages for sitemap.xml (podborka.html is someone's own list: noindex, not listed).
-const PAGES = ['', 'kamen.html', 'katalog.html', 'showroom.html', 'studio/', 'privacy.html'];
+const PAGES = ['', 'kamen.html', 'katalog.html', 'showroom.html', 'studio/', 'privacy.html', 'soglasie.html'];
 
 function args() {
   const a = process.argv.slice(2);

@@ -101,7 +101,7 @@ test('pages: the page exists, the footer leads to it, galleries and requests loa
   const categories = fs.readdirSync(path.join(site, 'categories')).map(f => 'categories/' + f);
   const page = read('podborka.html');
   ['id="picksTitle"', 'id="picksHost"', 'id="picksActions"', 'data-offer-form data-offer-steps', 'PicksPage.init(document)'].forEach(s => assert.ok(page.includes(s), s));
-  ['index.html', 'katalog.html', 'privacy.html', 'podborka.html', 'kamen.html'].concat(categories).forEach(p => {
+  ['index.html', 'katalog.html', 'privacy.html', 'soglasie.html', 'podborka.html', 'kamen.html'].concat(categories).forEach(p => {
     assert.ok(read(p).includes('<a href="/sayanmramor-site/podborka.html">Моя подборка</a>'), p + ': footer');
     assert.ok(read(p).includes('<a href="/sayanmramor-site/kamen.html">Камень</a>'), p + ': footer, the stone');
   });
