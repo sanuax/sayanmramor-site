@@ -2085,3 +2085,19 @@ test('after a sent request the files it carried leave the browser; a failed one 
     assert.ok(clean > 0 && clean < form, p);
   });
 });
+
+test('lead.php takes the room photos only as checked JPEGs and never keeps them', () => {
+  const php = fs.readFileSync(path.join(site, 'server', 'lead.php'), 'utf8');
+  assert.match(php, /'photo'\s*=>\s*'Фото с камнем'/);
+  assert.match(php, /'room'\s*=>\s*'Фото помещения'/);
+  assert.match(php, /const MAX_PHOTO = 5 \* 1024 \* 1024;/);
+  assert.match(php, /const MAX_PHOTO_SIDE = 4096;/);
+  assert.match(php, /getimagesize\(/);
+  assert.match(php, /IMAGETYPE_JPEG/);
+  assert.match(php, /'foto-s-kamnem\.jpg'/);
+  assert.match(php, /'foto-pomeshcheniya\.jpg'/);
+  assert.match(php, /не приложено \(не прошло проверку\)/);
+  assert.match(php, /Фото помещения: во вложении \(клиент сам приложил к заявке\)/);
+  // nothing of a request is ever written anywhere: no copy, no log
+  assert.doesNotMatch(php, /move_uploaded_file|copy\(|error_log\(|file_put_contents\(/);
+});

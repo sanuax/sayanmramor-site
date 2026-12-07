@@ -9,7 +9,13 @@
 //
 // Что приходит (multipart/form-data): direction, name, phone, email, piece, picks, page,
 // consent = '1', website (ловушка для ботов, должно быть пустым), attachment (файл
-// клиента, необязательно), passport (PDF из калькулятора, необязательно).
+// клиента, необязательно), passport (PDF из калькулятора, необязательно), photo и room
+// («Примерить на фото» в калькуляторе, 2026-12-07: фото помещения с камнем и без него,
+// только если клиент оставил галочку «Приложить фото к заявке»).
+//
+// Ничего из заявки не сохраняется: ни на диск, ни в журналы. Файлы читаются из временной
+// загрузки PHP (её PHP удаляет сам в конце запроса) прямо в письмо. Ссылки на фото нет и
+// быть не может -- его видят только в почте sayan-mramor@yandex.ru.
 // Ответ -- JSON: {"ok": true} или {"ok": false, "error": "..."}.
 
 const TO = 'sayan-mramor@yandex.ru';
@@ -17,6 +23,9 @@ const TO = 'sayan-mramor@yandex.ru';
 const FROM = 'noreply@sayanmramor.ru';
 const ALLOWED_ORIGINS = ['https://sanuax.github.io', 'https://sayanmramor.ru', 'https://www.sayanmramor.ru'];
 const MAX_FILE = 15 * 1024 * 1024;          // один файл, байт
+// Фото из примерки: JPEG, собранный в браузере (до 2048 px), с запасом.
+const MAX_PHOTO = 5 * 1024 * 1024;
+const MAX_PHOTO_SIDE = 4096;
 const RATE_LIMIT = 5;                        // заявок с одного адреса
 const RATE_WINDOW = 600;                     // за столько секунд
 // Со всех адресов вместе (2026-11-16): сеть ботов с разных адресов не завалит почту.
@@ -101,6 +110,27 @@ foreach (['attachment' => 'Файл клиента', 'passport' => 'Паспор
     $files[] = ['name' => $fileName, 'type' => $f['type'] ?: 'application/octet-stream', 'data' => file_get_contents($f['tmp_name']), 'label' => $label];
 }
 
+// Фото из примерки: только настоящий JPEG разумного размера; тип и имя вложения ставит
+// сервер, не клиент. Не прошло проверку -- не вкладывается, письмо говорит об этом.
+$PHOTO_LABELS = ['photo' => 'Фото с камнем', 'room' => 'Фото помещения'];
+$PHOTO_NAMES = ['photo' => 'foto-s-kamnem.jpg', 'room' => 'foto-pomeshcheniya.jpg'];
+$PHOTO_LINES = [
+    'photo' => 'Фото с камнем: во вложении (клиент сам приложил к заявке)',
+    'room' => 'Фото помещения: во вложении (клиент сам приложил к заявке)',
+];
+foreach ($PHOTO_LABELS as $key => $label) {
+    if (empty($_FILES[$key]) || $_FILES[$key]['error'] === UPLOAD_ERR_NO_FILE) continue;
+    $f = $_FILES[$key];
+    $info = ($f['error'] === UPLOAD_ERR_OK && $f['size'] > 0 && $f['size'] <= MAX_PHOTO && is_uploaded_file($f['tmp_name']))
+        ? @getimagesize($f['tmp_name']) : false;
+    if (!$info || $info[2] !== IMAGETYPE_JPEG || $info[0] > MAX_PHOTO_SIDE || $info[1] > MAX_PHOTO_SIDE) {
+        $files[] = ['skipped' => $label . ': не приложено (не прошло проверку)'];
+        continue;
+    }
+    $files[] = ['name' => $PHOTO_NAMES[$key], 'type' => 'image/jpeg', 'data' => file_get_contents($f['tmp_name']), 'label' => $label,
+        'line' => $PHOTO_LINES[$key]];
+}
+
 $lines = [
     'Заявка с сайта «Саянмрамор»',
     '',
@@ -113,7 +143,7 @@ if ($piece !== '') { $lines[] = ''; $lines[] = 'Изделие:'; $lines[] = $pi
 if ($picks !== '') { $lines[] = ''; $lines[] = 'Подборка клиента: ' . $picks; }
 foreach ($files as $f) {
     $lines[] = '';
-    $lines[] = isset($f['skipped']) ? $f['skipped'] : $f['label'] . ': во вложении (' . $f['name'] . ')';
+    $lines[] = isset($f['skipped']) ? $f['skipped'] : (isset($f['line']) ? $f['line'] : $f['label'] . ': во вложении (' . $f['name'] . ')');
 }
 $lines[] = '';
 $lines[] = 'Страница: ' . ($page !== '' ? $page : '-');
