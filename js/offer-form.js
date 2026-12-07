@@ -16,11 +16,11 @@
 // folded: the form stands open under its heading.
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = factory(require('./offer-handoff.js'), require('./phone-field.js'));
+    module.exports = factory(require('./offer-handoff.js'), require('./phone-field.js'), require('./jpeg-clean.js'));
   } else {
-    root.OfferForm = factory(root.OfferHandoff, root.PhoneField);
+    root.OfferForm = factory(root.OfferHandoff, root.PhoneField, root.JpegClean);
   }
-})(typeof window !== 'undefined' ? window : globalThis, function (Handoff, PhoneField) {
+})(typeof window !== 'undefined' ? window : globalThis, function (Handoff, PhoneField, JpegClean) {
 
   // Every direction of the site, in the order of the header menu.
   const DIRECTIONS = [
@@ -382,8 +382,16 @@
     return Promise.race([read, late]).then(buf => {
       if (!buf || !buf.byteLength) return null;
       const B = win.Blob || Blob;
-      return { key: f.key, blob: new B([buf], { type: blob.type || 'application/octet-stream' }), name: f.name || f.key };
+      // A JPEG goes without its hidden records: where it was taken, when, on what (js/jpeg-clean.js, 2026-12-07).
+      const bytes = JpegClean && JpegClean.strip ? JpegClean.strip(buf) : buf;
+      return { key: f.key, blob: new B([bytes], { type: blob.type || 'application/octet-stream' }), name: f.name || f.key };
     }, () => null).then(out => { clearTimeout(timer); return out; });
+  }
+  // Once the handler took the request, the files it carried leave the browser (2026-12-07, the owner):
+  // the client's own file and the passport waited in IndexedDB; on a shared computer they would stay.
+  const SENT_FILES = ['attachment', 'passport', 'passport-preview'];
+  function forgetFiles(handoff) {
+    return Promise.all(SENT_FILES.map(name => Promise.resolve().then(() => handoff.blobs.remove(name)).catch(() => {}))).then(() => undefined);
   }
   // Sends the request; resolves true when the handler took it. A file that cannot be read stays out and
   // the letter says so (the piece's link to the calculator is in it anyway).
@@ -787,6 +795,7 @@
         submit.disabled = false;
         submit.firstChild.textContent = label;
         if (!ok) { status.textContent = SEND_FAILED; return; }
+        forgetFiles(Handoff);
         summary.textContent = summaryLine(state);
         go(3);
       });
@@ -860,7 +869,7 @@
   if (typeof document !== 'undefined') mountAll(document);
 
   return {
-    DIRECTIONS, FIELDS, NOT_SENT, STEPS, FORK, KATALOG_STEP, PIECE_HINTS, PASSPORT, DONE_NOTE, BOOKING, phoneOk, emailOk, contactProblem, LEAD_URL, SEND_FAILED, pieceText, leadFields, sendLead, afterDirection, countLabel, betweenChip, startStep, chooseDirection,
+    DIRECTIONS, FIELDS, NOT_SENT, STEPS, FORK, KATALOG_STEP, PIECE_HINTS, PASSPORT, DONE_NOTE, BOOKING, phoneOk, emailOk, contactProblem, LEAD_URL, SEND_FAILED, pieceText, leadFields, sendLead, forgetFiles, afterDirection, countLabel, betweenChip, startStep, chooseDirection,
     pieceCard, summaryLine, scrollToQuestion,
     mount, mountSteps, mountAll, enhanceBand,
   };

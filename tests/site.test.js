@@ -793,7 +793,7 @@ test('the offer band: on the home page and all 13 direction pages, each preselec
     const active = (html.match(/<a class="active"[^>]*>([^<]+)<\/a>/) || [])[1];
     assert.equal(labelOf[key], active, page + ': the form picks the page\'s own direction');
     assert.ok(unstamp(html).includes('<script src="/sayanmramor-site/js/offer-form.js"></script>'), page);
-    assert.match(unstamp(html), /<script src="\/sayanmramor-site\/js\/offer-handoff\.js"><\/script>\s*<script src="\/sayanmramor-site\/js\/phone-field\.js"><\/script>\s*<script src="\/sayanmramor-site\/js\/offer-form\.js">/, page + ': the hand-off, the phone field, then the request');
+    assert.match(unstamp(html), /<script src="\/sayanmramor-site\/js\/offer-handoff\.js"><\/script>\s*<script src="\/sayanmramor-site\/js\/phone-field\.js"><\/script>\s*<script src="\/sayanmramor-site\/js\/jpeg-clean\.js"><\/script>\s*<script src="\/sayanmramor-site\/js\/offer-form\.js">/, page + ': the hand-off, the phone field, the JPEG cleaning, then the request');
     assert.ok(html.indexOf('class="offer-band offer-talk"') > 0 && html.indexOf('class="offer-band offer-talk"') < html.indexOf('</main>'), page + ': inside main, before the footer');
   });
   const home = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
@@ -857,7 +857,7 @@ test('the home page is static: header, hero, from stone to object, what can be o
   assert.deepEqual(order, ['home-hero', 'wrap home-s2o', 'wrap home-products', 'home-showroom', 'wrap home-about', 'wrap home-trust', 'offer-band offer-talk', 'wrap home-contacts']);
   assert.match(html, /<main class="home" id="main">/);
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1].replace('/sayanmramor-site/', '').replace(/\?v=[0-9a-f]{8}$/, ''));
-  assert.deepEqual(scripts, ['js/intro.js', 'js/header.js', 'js/consent.js', 'js/contacts-map.js', 'js/picks.js', 'js/offer-handoff.js', 'js/phone-field.js', 'js/offer-form.js', 'js/site.js']);
+  assert.deepEqual(scripts, ['js/intro.js', 'js/header.js', 'js/consent.js', 'js/contacts-map.js', 'js/picks.js', 'js/offer-handoff.js', 'js/phone-field.js', 'js/jpeg-clean.js', 'js/offer-form.js', 'js/site.js']);
   assert.doesNotMatch(html, /data-(hero|wall|portal|mast|dock)\b|class="mast|home-main|night-hero|wall-slab|offer-drawing|portal-veil/);
   // The redesign's modules were removed in the clean-up (2026-10-14): no page loaded them.
   ['masthead.js', 'home-hero.js', 'home-wall.js', 'home-portal.js', 'home-request.js'].forEach(f =>
@@ -2044,4 +2044,44 @@ test('the capsule\'s tone does not flicker (2026-12-07): a mixed place keeps it,
   assert.ok(!timer, 'light again before the hold ran out: nothing changes');
   tones = [D]; listeners.scroll(); frame(); timer.f();
   assert.ok(classes.has('is-on-dark'), 'dark for the whole hold: dark glass');
+});
+
+// «Примерить на фото» (2026-12-07, the owner: the photo of a client's room must not tell where it was taken,
+// and must not stay behind): a JPEG goes without its hidden records, and once the request is sent the files
+// it carried are gone from the browser.
+test('a JPEG the client attaches goes without its GPS and other hidden records; other files as they are', async () => {
+  const OfferForm = require('../js/offer-form.js');
+  const calls = [];
+  class FormData { constructor() { this.parts = []; } append(...a) { this.parts.push(a); } }
+  const win = { FormData, Blob, fetch: (url, init) => { calls.push(init); return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) }); } };
+  const seg = (m, s) => { const p = Buffer.from(s, 'latin1'); return Buffer.concat([Buffer.from([0xff, m, (p.length + 2) >> 8, (p.length + 2) & 255]), p]); };
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe1, 'Exif\0\0MM\0*\0\0\0\x08\0\0\0\0\0\0 GPS 55.75N 37.61E'),
+    seg(0xda, '\x01\x01\0\0?\0'), Buffer.from([0x12, 0x34, 0xff, 0xd9])]);
+  const fields = OfferForm.leadFields({ direction: 'kuhnya', phone: '+7 999 123 45 67' }, {});
+  assert.equal(await OfferForm.sendLead(win, fields, [
+    { key: 'attachment', blob: new Blob([jpeg], { type: 'image/jpeg' }), name: 'kuhnya.jpg' },
+    { key: 'passport', blob: new Blob(['%PDF-1.7 GPS'], { type: 'application/pdf' }), name: 'p.pdf' },
+  ]), true);
+  const part = key => calls[0].body.parts.find(p => p[0] === key);
+  const photo = Buffer.from(await part('attachment')[1].arrayBuffer()).toString('latin1');
+  assert.equal(photo.indexOf('GPS'), -1, 'no GPS in the photo');
+  assert.ok(photo.endsWith('\x12\x34\xff\xd9'), 'the picture itself as it was');
+  assert.equal(part('attachment')[1].type, 'image/jpeg');
+  assert.equal(await part('passport')[1].text(), '%PDF-1.7 GPS', 'a PDF goes as it is');
+});
+
+test('after a sent request the files it carried leave the browser; a failed one keeps them for the next try', async () => {
+  const OfferForm = require('../js/offer-form.js');
+  const removed = [];
+  const handoff = { blobs: { remove: name => { removed.push(name); return Promise.resolve(); } } };
+  await OfferForm.forgetFiles(handoff);
+  assert.deepEqual(removed.sort(), ['attachment', 'passport', 'passport-preview']);
+  const src = fs.readFileSync(path.join(site, 'js', 'offer-form.js'), 'utf8');
+  assert.match(src, /if \(!ok\) \{ status\.textContent = SEND_FAILED; return; \}\s*\n\s*forgetFiles\(Handoff\);/, 'only after the handler took it');
+  // every page with the request loads the cleaning before the form
+  ['index.html', 'kamen.html', 'podborka.html', 'categories/stoleshnitsy-kuhnya.html'].forEach(p => {
+    const html = fs.readFileSync(path.join(site, p), 'utf8');
+    const clean = html.indexOf('/js/jpeg-clean.js'), form = html.indexOf('/js/offer-form.js');
+    assert.ok(clean > 0 && clean < form, p);
+  });
 });
