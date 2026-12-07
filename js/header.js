@@ -370,6 +370,7 @@
     // A turned phone: the open menu takes a new height, its margin follows.
     if (win.addEventListener) win.addEventListener('resize', () => { if (menuOpen() && !menuAnim) overlay(heightOf()); });
     initTone(doc, win, header);
+    initLens(doc, win, header);
     const indicator = initIndicator(doc, win, header, mq);
     const onModeChange = () => { syncMode(); if (indicator) indicator.rest(); };
     if (mq.addEventListener) mq.addEventListener('change', onModeChange); else if (mq.addListener) mq.addListener(onModeChange);
@@ -389,17 +390,38 @@
     const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
   }
-  const DARK_BELOW = 0.18;
+  const DARK_ENTER = 0.18;
+  const DARK_EXIT = 0.25;
+  const TONE_HOLD = 300;
   function initTone(doc, win, header) {
     if (!doc.elementsFromPoint || !win.getComputedStyle || !win.requestAnimationFrame || !win.addEventListener) return null;
     const shots = new Map();
-    let raf = 0;
+    let raf = 0, isDark = false, first = true, hold = 0, ripe = false;
     const ask = () => { if (!raf) raf = win.requestAnimationFrame(check); };
-    function picture(src, fx, fy) {
+    function sample(data, fx, fy) {
+      const px = Math.min(23, Math.max(0, Math.floor(fx * 24))), py = Math.min(23, Math.max(0, Math.floor(fy * 24)));
+      let sum = 0, n = 0;
+      for (let x = Math.max(0, px - 2); x <= Math.min(23, px + 2); x++) {
+        const i = (py * 24 + x) * 4;
+        sum += luminance(`rgb(${data[i]},${data[i + 1]},${data[i + 2]})`); n++;
+      }
+      return sum / n;
+    }
+    function picture(src, fx, fy, imgEl) {
       let s = shots.get(src);
       if (!s) {
         s = { data: null };
         shots.set(src, s);
+        // Sample already-decoded <img> synchronously so scrolling onto a photo never flashes the
+        // parent's background colour for 1-2 frames while a duplicate Image() loads.
+        if (imgEl && imgEl.complete && imgEl.naturalWidth) {
+          try {
+            const c = doc.createElement('canvas'); c.width = c.height = 24;
+            const g = c.getContext('2d'); g.drawImage(imgEl, 0, 0, 24, 24);
+            s.data = g.getImageData(0, 0, 24, 24).data;
+            return sample(s.data, fx, fy);
+          } catch (e) { s.data = null; }
+        }
         const im = new win.Image();
         im.onload = () => {
           try {
@@ -408,16 +430,12 @@
             s.data = g.getImageData(0, 0, 24, 24).data; ask();
           } catch (e) { s.data = false; }
         };
+        im.onerror = () => { s.data = false; };
         im.src = src;
       }
-      if (!s.data) return null;
-      const px = Math.min(23, Math.max(0, Math.floor(fx * 24))), py = Math.min(23, Math.max(0, Math.floor(fy * 24)));
-      let sum = 0, n = 0;
-      for (let x = Math.max(0, px - 2); x <= Math.min(23, px + 2); x++) {
-        const i = (py * 24 + x) * 4;
-        sum += luminance(`rgb(${s.data[i]},${s.data[i + 1]},${s.data[i + 2]})`); n++;
-      }
-      return sum / n;
+      if (s.data === null) return undefined;   // still decoding: do not fall through to parent bg
+      if (s.data === false) return null;
+      return sample(s.data, fx, fy);
     }
     function toneAt(x, y) {
       for (const el of doc.elementsFromPoint(x, y)) {
@@ -427,12 +445,17 @@
         if (el.tagName === 'IMG' && el.currentSrc && el.naturalWidth) {
           // where the point falls in a picture laid like object-fit: cover
           const k = Math.max(b.width / el.naturalWidth, b.height / el.naturalHeight), w = el.naturalWidth * k, h = el.naturalHeight * k;
-          const L = picture(el.currentSrc, (x - b.left - (b.width - w) / 2) / w, (y - b.top - (b.height - h) / 2) / h);
+          const L = picture(el.currentSrc, (x - b.left - (b.width - w) / 2) / w, (y - b.top - (b.height - h) / 2) / h, el);
+          if (L === undefined) return undefined;
           if (L !== null) return L;
           continue;
         }
         const bg = /url\(["']?([^"')]+)/.exec(cs.backgroundImage || '');
-        if (bg && b.width && b.height) { const L = picture(bg[1], (x - b.left) / b.width, (y - b.top) / b.height); if (L !== null) return L; }
+        if (bg && b.width && b.height) {
+          const L = picture(bg[1], (x - b.left) / b.width, (y - b.top) / b.height, null);
+          if (L === undefined) return undefined;
+          if (L !== null) return L;
+        }
         const L = luminance(cs.backgroundColor);
         if (L !== null) return L;
       }
@@ -440,10 +463,31 @@
     }
     function check() {
       raf = 0;
-      const r = header.getBoundingClientRect(), y = r.top + Math.min(r.height, 60) / 2;
-      let dark = 0;
-      [0.12, 0.5, 0.88].forEach(t => { if (toneAt(r.left + r.width * t, y) < DARK_BELOW) dark++; });
-      header.classList.toggle('is-on-dark', dark >= 2);
+      const r = header.getBoundingClientRect(), h = Math.min(r.height, 60);
+      const pts = [[0.12, 0.35], [0.5, 0.35], [0.88, 0.35], [0.3, 0.65], [0.7, 0.65]];
+      const threshold = isDark ? DARK_EXIT : DARK_ENTER;
+      let dark = 0, known = 0, pending = 0;
+      pts.forEach(([tx, ty]) => {
+        const L = toneAt(r.left + r.width * tx, r.top + h * ty);
+        if (L === undefined) { pending++; return; }
+        known++;
+        if (L < threshold) dark++;
+      });
+      if (!known || (pending > 0 && dark < 3 && (known - dark) < 3)) return;
+      // The first tone by a simple majority, at once. After that (2026-12-07, the owner: the
+      // capsule «быстро меняет с белого на темный», Apple's bar does not flicker) only a clear one
+      // -- four points in five -- turns it, and only once it has held TONE_HOLD ms: a photograph's
+      // edge or a short strip passing under the capsule leaves the glass as it is.
+      if (first) { first = false; isDark = dark * 2 > known; header.classList.toggle('is-on-dark', isDark); return; }
+      const light = known - dark;
+      const want = isDark ? light * 5 < known * 4 : dark * 5 >= known * 4;
+      if (want === isDark) { if (hold) { win.clearTimeout(hold); hold = 0; } return; }
+      if (ripe || !win.setTimeout) {
+        isDark = want;
+        header.classList.toggle('is-on-dark', isDark);
+        return;
+      }
+      if (!hold) hold = win.setTimeout(() => { hold = 0; ripe = true; check(); ripe = false; }, TONE_HOLD);
     }
     win.addEventListener('scroll', ask, { passive: true });
     win.addEventListener('resize', ask);
@@ -501,6 +545,384 @@
     return { show, rest, bar };
   }
 
+  // ---- The capsule's lens (2026-12-07, the owner: «liquid glass как на айфоне ... эффект рыбьего
+  // глаза», text always readable). Like a thick glass rim, the capsule's edge bends the page under
+  // it: in a band LENS.bezel px wide the glass shows what lies a little further in, most at the
+  // very edge, where the picture folds back on itself as in Apple's own glass; the band fades into
+  // the frosted middle, which stays as it was, so the letters keep their quiet ground. One shape,
+  // two ways to draw it:
+  // - Chromium bends the real backdrop: an SVG filter the capsule's size (#lg-lens) -- a
+  //   displacement map for the rim, a frost for the middle, the map's blue channel between them;
+  // - Safari (so every browser on an iPhone) and Firefox draw no url() in backdrop-filter: there a
+  //   <canvas class="glass-lens"> in the capsule paints the rim itself with WebGL -- the photographs
+  //   and the coloured blocks under the capsule (not their text) bent the same way, as saturated
+  //   and tinted as the glass -- over the real frost, fading into it the same way.
+  // Neither when less transparency is asked or the browser lacks what it needs: the glass stays.
+  const LENS = { bezel: 20, shift: 18, frost: 30 };
+  // Inside a box w×h with corners of radius r: how deep (x, y) lies, px from the edge, and the
+  // edge's outward direction there.
+  function edgeAt(w, h, r, x, y) {
+    const cx = w / 2, cy = h / 2, qx = Math.abs(x - cx) - (cx - r), qy = Math.abs(y - cy) - (cy - r);
+    const sx = x < cx ? -1 : 1, sy = y < cy ? -1 : 1;
+    if (qx > 0 && qy > 0) { const l = Math.hypot(qx, qy) || 1; return [r - l, sx * qx / l, sy * qy / l]; }
+    return qx > qy ? [r - qx, sx, 0] : [r - qy, 0, sy];
+  }
+  // At depth d: how far the glass bends (0..1 of LENS.shift; a round rim, steepest at the edge)
+  // and how much the rim shows over the frost (0..1; all of it in the band's outer 40 %).
+  function lensAt(d, bezel) {
+    const t = Math.min(1, Math.max(0, 1 - d / bezel));
+    const u = Math.min(1, t / 0.6);
+    return [1 - Math.sqrt(1 - t * t), u * u * (3 - 2 * u)];
+  }
+  // The map as RGBA bytes: red / green the sideways / upward pull (128 = none; inward, so the rim
+  // shows what lies further in), blue the rim's share, alpha full.
+  function lensMap(w, h, r, bezel) {
+    const px = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const [d, nx, ny] = edgeAt(w, h, r, x + 0.5, y + 0.5);
+        const [bend, share] = d < 0 ? [0, 0] : lensAt(d, bezel), i = (y * w + x) * 4;
+        px[i] = 128 - nx * bend * 127; px[i + 1] = 128 - ny * bend * 127; px[i + 2] = share * 255; px[i + 3] = 255;
+      }
+    }
+    return px;
+  }
+  function lensFilter(url, w, h) {
+    return '<filter id="lg-lens" x="0" y="0" width="' + w + '" height="' + h + '" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">' +
+      '<feImage href="' + url + '" x="0" y="0" width="' + w + '" height="' + h + '" preserveAspectRatio="none" result="map"/>' +
+      '<feGaussianBlur in="SourceGraphic" stdDeviation="' + LENS.frost + '" edgeMode="duplicate" result="frost"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="map" scale="' + 2 * LENS.shift + '" xChannelSelector="R" yChannelSelector="G" result="bent"/>' +
+      '<feGaussianBlur in="bent" stdDeviation="0.6" edgeMode="duplicate" result="rim"/>' +
+      '<feColorMatrix in="map" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="share"/>' +
+      '<feComposite in="rim" in2="share" operator="in" result="edge"/>' +
+      '<feComposite in="edge" in2="frost" operator="over"/></filter>';
+  }
+  function initLens(doc, win, header) {
+    if (!header || !doc.createElement || !win.ResizeObserver || !win.matchMedia || !win.navigator) return null;
+    if (win.matchMedia('(prefers-reduced-transparency: reduce)').matches) return null;
+    const lens = 'userAgentData' in win.navigator ? lensSvg(doc, win, header) : lensCanvas(doc, win, header);
+    if (lens) header.classList.add('has-lens');
+    return lens;
+  }
+  // The capsule's size and the radius of its corners, as drawn.
+  function capsuleBox(win, header) {
+    const b = header.getBoundingClientRect(), w = Math.round(b.width), h = Math.round(b.height);
+    const r = Math.min(parseFloat(win.getComputedStyle(header).borderTopLeftRadius) || 0, w / 2, h / 2);
+    return { b, w, h, r, bezel: Math.max(4, Math.min(LENS.bezel, r - 2, h / 2 - 2)) };
+  }
+
+  function lensSvg(doc, win, header) {
+    const holder = doc.createElement('div');
+    holder.innerHTML = '<svg id="lg-lens-defs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"></svg>';
+    const svg = holder.firstChild;
+    doc.body.appendChild(svg);
+    let size = '';
+    function fit() {
+      const { w, h, r, bezel } = capsuleBox(win, header);
+      if (!w || !h || size === w + 'x' + h + 'x' + r) return;
+      size = w + 'x' + h + 'x' + r;
+      const c = doc.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'), img = g.createImageData(w, h);
+      img.data.set(lensMap(w, h, r, bezel));
+      g.putImageData(img, 0, 0);
+      svg.innerHTML = lensFilter(c.toDataURL(), w, h);
+      header.classList.add('lens-svg');
+    }
+    new win.ResizeObserver(fit).observe(header);
+    fit();
+    return { fit };
+  }
+
+  // Safari / Firefox: the rim drawn. What lies under the capsule is gathered once (and again when
+  // the page's elements change): the pictures, the videos, everything with a background of its own;
+  // each frame the ones under the capsule are drawn, in page order, into a small scene, which the
+  // shader bends.
+  const LENS_VERT = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x,-p.y)*0.5+0.5;gl_Position=vec4(p,0.,1.);}';
+  const LENS_FRAG = [
+    'precision mediump float;',
+    'uniform sampler2D scene;uniform vec2 size,box;uniform float r,bezel,shift,pad,sat;uniform vec4 tint;varying vec2 v;',
+    'vec3 at(vec2 q){return texture2D(scene,(q+pad)/box).rgb;}',
+    'void main(){',
+    ' vec2 p=v*size,c=size*0.5,s=sign(p-c),q=abs(p-c)-(c-r);float d;vec2 n;',
+    ' if(q.x>0.&&q.y>0.){float l=length(q);d=r-l;n=s*q/l;}else if(q.x>q.y){d=r-q.x;n=vec2(s.x,0.);}else{d=r-q.y;n=vec2(0.,s.y);}',
+    ' if(d<0.||d>bezel)discard;',
+    ' float t=clamp(1.-d/bezel,0.,1.),u=min(1.,t/0.6),share=u*u*(3.-2.*u)*clamp(d+0.5,0.,1.);',
+    ' vec2 o=p-n*(1.-sqrt(1.-t*t))*shift;',
+    ' vec3 col=(at(o)*4.+at(o+vec2(.7,0.))+at(o-vec2(.7,0.))+at(o+vec2(0.,.7))+at(o-vec2(0.,.7)))/8.;',
+    ' float g=dot(col,vec3(0.2126,0.7152,0.0722));col=clamp(mix(vec3(g),col,sat),0.,1.);',
+    ' col=mix(col,tint.rgb,tint.a);',
+    ' gl_FragColor=vec4(col*share,share);}',
+  ].join('\n');
+  const SCENE_SCALE = 1, SCENE_PAD = 4;
+  function rgba(css) {
+    const m = String(css || '').match(/[\d.]+/g);
+    if (!m || m.length < 3) return null;
+    return [m[0] / 255, m[1] / 255, m[2] / 255, m.length > 3 ? +m[3] : 1];
+  }
+  // Where a picture iw×ih lies in a box bw×bh: object-fit / background-size, object- / background-position.
+  function placeIn(fit, pos, bw, bh, iw, ih) {
+    let w = bw, h = bh;
+    if (fit === 'cover' || fit === 'contain' || fit === 'none' || fit === 'scale-down') {
+      let k = fit === 'cover' ? Math.max(bw / iw, bh / ih) : fit === 'none' ? 1 : Math.min(bw / iw, bh / ih);
+      if (fit === 'scale-down') k = Math.min(1, k);
+      w = iw * k; h = ih * k;
+    } else if (fit && fit !== 'fill' && fit !== 'auto') {
+      const [a, b] = fit.split(' '), len = (v, whole, own) => (/%$/.test(v) ? whole * parseFloat(v) / 100 : v && v !== 'auto' ? parseFloat(v) : own);
+      w = len(a, bw, NaN); h = len(b, bh, NaN);
+      if (isNaN(w) && isNaN(h)) { w = iw; h = ih; } else if (isNaN(w)) w = iw * h / ih; else if (isNaN(h)) h = ih * w / iw;
+    } else if (fit === 'auto') { w = iw; h = ih; }
+    const words = { left: '0%', top: '0%', center: '50%', right: '100%', bottom: '100%' };
+    const [px = '50%', py = '50%'] = String(pos || '50% 50%').split(' ').map(t => words[t] || t);
+    const at = (v, free) => (/%$/.test(v) ? free * parseFloat(v) / 100 : parseFloat(v) || 0);
+    return [at(px, bw - w), at(py, bh - h), w, h];
+  }
+  // A list at its top level: «a(b, c), d» -> ['a(b, c)', 'd'].
+  function splitTop(s) {
+    const out = []; let depth = 0, from = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '(') depth++; else if (ch === ')') depth--;
+      else if (ch === ',' && !depth) { out.push(s.slice(from, i).trim()); from = i + 1; }
+    }
+    out.push(s.slice(from).trim());
+    return out;
+  }
+  // A computed linear-gradient() as a canvas gradient over the box b (angles, «to» sides,
+  // stops in % or px; null for what it cannot read, such as calc()).
+  function linearGradient(g, css, b) {
+    const args = splitTop(css.slice(css.indexOf('(') + 1, css.lastIndexOf(')')));
+    let a = Math.PI;
+    const sides = { top: 0, right: 90, bottom: 180, left: 270 };
+    if (/^-?[\d.]+(deg|turn|rad)$/.test(args[0])) {
+      const v = parseFloat(args[0]);
+      a = /turn$/.test(args[0]) ? v * 2 * Math.PI : /rad$/.test(args[0]) ? v : v * Math.PI / 180; args.shift();
+    } else if (/^to /.test(args[0])) {
+      const words = args.shift().slice(3).split(' ');
+      if (words.length === 1) a = sides[words[0]] * Math.PI / 180;
+      else { const sx = words.includes('right') ? 1 : -1, sy = words.includes('bottom') ? 1 : -1; a = Math.atan2(sx * b.height, -sy * b.width); }
+    }
+    const dx = Math.sin(a), dy = -Math.cos(a), len = Math.abs(b.width * dx) + Math.abs(b.height * dy);
+    const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    const stops = [];
+    for (const arg of args) {
+      if (/calc\(/.test(arg)) return null;
+      const m = /^(.*\))\s*(-?[\d.]+(?:%|px))?$/.exec(arg) || /^(\S+)\s*(-?[\d.]+(?:%|px))?$/.exec(arg);
+      if (!m) return null;
+      const at = m[2] ? (/%$/.test(m[2]) ? parseFloat(m[2]) / 100 : parseFloat(m[2]) / (len || 1)) : null;
+      stops.push([m[1], at]);
+    }
+    if (stops.length < 2) return null;
+    if (stops[0][1] === null) stops[0][1] = 0;
+    if (stops[stops.length - 1][1] === null) stops[stops.length - 1][1] = 1;
+    for (let i = 1; i < stops.length; i++) {
+      if (stops[i][1] !== null) { stops[i][1] = Math.max(stops[i][1], stops[i - 1][1]); continue; }
+      let j = i; while (stops[j][1] === null) j++;
+      for (let k = i; k < j; k++) stops[k][1] = stops[i - 1][1] + (stops[j][1] - stops[i - 1][1]) * (k - i + 1) / (j - i + 1);
+    }
+    const gr = g.createLinearGradient(cx - dx * len / 2, cy - dy * len / 2, cx + dx * len / 2, cy + dy * len / 2);
+    try { stops.forEach(([c, t]) => gr.addColorStop(Math.min(1, Math.max(0, t)), c)); } catch (e) { return null; }
+    return gr;
+  }
+  function compareKeys(a, b) {
+    for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+    return 0;
+  }
+  function lensCanvas(doc, win, header) {
+    const canvas = doc.createElement('canvas');
+    const gl = canvas.getContext && canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!gl || !doc.body.querySelectorAll) return null;
+    const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, LENS_VERT));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, LENS_FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]
+      .forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
+    const u = {};
+    ['size', 'box', 'r', 'bezel', 'shift', 'pad', 'sat', 'tint'].forEach(k => { u[k] = gl.getUniformLocation(prog, k); });
+    gl.uniform1f(u.shift, LENS.shift); gl.uniform1f(u.pad, SCENE_PAD); gl.uniform1f(u.sat, 1.6);
+    const scene = doc.createElement('canvas'), g = scene.getContext('2d');
+    canvas.className = 'glass-lens';
+    canvas.setAttribute('aria-hidden', 'true');
+    header.appendChild(canvas);
+
+    // What lies under: gathered once, again a little after the page's elements change -- the
+    // pictures, the videos, everything with a background of its own, and the ::before / ::after
+    // laid over a box (the darkening over a photograph).
+    let parts = [], gatherT = 0;
+    const clipsOf = new WeakMap(), pictures = new Map();
+    const painted = cs => cs && cs.content !== 'none' && cs.display !== 'none' && (/(url|gradient)\(/.test(cs.backgroundImage) || (rgba(cs.backgroundColor) || [0, 0, 0, 0])[3] > 0.02);
+    function gather() {
+      gatherT = 0; parts = [];
+      // In tree order -- a ::before right after its box, an ::after after the box's last
+      // descendant -- then sorted by stacking (stackKey).
+      const open = [];
+      const close = el => { while (open.length && !(el && open[open.length - 1].el.contains(el))) parts.push(...open.pop().over); };
+      for (const el of doc.body.querySelectorAll('*')) {
+        close(el);
+        if (header.contains(el) || el === canvas) continue;
+        const tag = el.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'svg' || tag === 'TEMPLATE') continue;
+        const cs = win.getComputedStyle(el);
+        if (cs.position === 'fixed' || cs.display === 'none') continue;
+        const own = tag === 'IMG' || tag === 'VIDEO' || painted(cs);
+        const over = ['::before', '::after'].filter(p => { const ps = win.getComputedStyle(el, p); return painted(ps) && (ps.position === 'absolute' || ps.position === 'fixed'); });
+        if (!own && !over.length) continue;
+        if (own) parts.push({ el, pseudo: null });
+        if (over.includes('::before')) parts.push({ el, pseudo: '::before' });
+        if (over.includes('::after')) open.push({ el, over: [{ el, pseudo: '::after' }] });
+        [cs, ...over.map(p => win.getComputedStyle(el, p))].forEach(s => {
+          const re = /url\(["']?([^"')]+)/g; let m;
+          while ((m = re.exec(s.backgroundImage || ''))) if (m[1][0] !== '#' && !pictures.has(m[1])) { const im = new win.Image(); im.onload = () => kick(0); im.src = m[1]; pictures.set(m[1], im); }
+        });
+        const clips = [];
+        for (let a = el.parentElement; a && a !== doc.body; a = a.parentElement) {
+          const ac = win.getComputedStyle(a);
+          if (ac.overflowX !== 'visible' || ac.overflowY !== 'visible' || ac.clipPath !== 'none') clips.push(a);
+        }
+        clipsOf.set(el, clips);
+      }
+      close(null);
+      parts.forEach(part => { part.key = stackKey(part.el, part.pseudo); });
+      parts.sort((a, b) => compareKeys(a.key, b.key));
+      kick(0);
+    }
+    // Where a box paints among the others: one entry per stacking context it lies in, from the
+    // page's down -- its layer there (negative z-index, in-flow -0.5, positioned 0, positive z) --
+    // the last for the box itself (-Infinity: a context's own background, under all inside it).
+    // An in-flow box paints with its nearest positioned ancestor; equal keys keep the tree order.
+    function stackKey(el, pseudo) {
+      const nodes = [];
+      for (let a = el; a && a !== doc.body; a = a.parentElement) nodes.unshift(a);
+      const key = [];
+      let local = -0.5;
+      const step = (cs, self) => {
+        const positioned = cs.position !== 'static', z = parseInt(cs.zIndex, 10);
+        const level = positioned ? (isNaN(z) ? 0 : z) : local;
+        const context = (positioned && !isNaN(z)) || cs.isolation === 'isolate' || +cs.opacity < 1 || cs.transform !== 'none' ||
+          cs.filter !== 'none' || cs.position === 'sticky';
+        if (context) { key.push(level); local = self ? -Infinity : -0.5; } else local = level;
+      };
+      nodes.forEach((a, i) => step(win.getComputedStyle(a), !pseudo && i === nodes.length - 1));
+      if (pseudo) step(win.getComputedStyle(el, pseudo), true);
+      key.push(local);
+      return key;
+    }
+    const regather = () => { if (!gatherT) gatherT = win.setTimeout(gather, 400); };
+    if (win.MutationObserver) new win.MutationObserver(regather).observe(doc.body, { childList: true, subtree: true });
+
+    const shape = (b, cs) => {
+      const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, b.width / 2, b.height / 2);
+      g.beginPath();
+      if (rad > 0.5 && g.roundRect) g.roundRect(b.left, b.top, b.width, b.height, rad); else g.rect(b.left, b.top, b.width, b.height);
+    };
+    function opacityOf(el) {
+      let o = 1;
+      for (let a = el; a && a !== doc.body && o > 0.02; a = a.parentElement) {
+        const cs = win.getComputedStyle(a);
+        if (cs.visibility === 'hidden') return 0;
+        o *= +cs.opacity;
+      }
+      return o;
+    }
+    // A pseudo-element laid over its box: where its insets put it.
+    function pseudoBox(r, ps) {
+      const px = v => (/px$/.test(v) ? parseFloat(v) : 0);
+      const left = r.left + px(ps.left), top = r.top + px(ps.top);
+      const w = /px$/.test(ps.width) ? parseFloat(ps.width) : r.width - px(ps.left) - px(ps.right);
+      const h = /px$/.test(ps.height) ? parseFloat(ps.height) : r.height - px(ps.top) - px(ps.bottom);
+      return { left, top, width: w, height: h, right: left + w, bottom: top + h };
+    }
+    function paintLayers(b, cs) {
+      const fill = rgba(cs.backgroundColor);
+      if (fill && fill[3] > 0.02) { g.fillStyle = cs.backgroundColor; g.fillRect(b.left, b.top, b.width, b.height); }
+      const layers = splitTop(cs.backgroundImage || 'none'), sizes = splitTop(cs.backgroundSize || 'auto'), places = splitTop(cs.backgroundPosition || '0% 0%');
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const layer = layers[i], url = /^url\(["']?([^"')]+)/.exec(layer);
+        if (url) {
+          const im = pictures.get(url[1]);
+          if (!im || !im.complete || !im.naturalWidth) continue;
+          const [px, py, pw, ph] = placeIn(sizes[i % sizes.length], places[i % places.length], b.width, b.height, im.naturalWidth, im.naturalHeight);
+          g.drawImage(im, b.left + px, b.top + py, pw, ph);
+        } else if (/^linear-gradient\(/.test(layer)) {
+          const gr = linearGradient(g, layer, b);
+          if (gr) { g.fillStyle = gr; g.fillRect(b.left, b.top, b.width, b.height); }
+        }
+      }
+    }
+    function compose(box) {
+      const { b } = box, x0 = b.left - SCENE_PAD, y0 = b.top - SCENE_PAD, x1 = b.right + SCENE_PAD, y1 = b.bottom + SCENE_PAD;
+      const sw = Math.ceil((x1 - x0) * SCENE_SCALE), sh = Math.ceil((y1 - y0) * SCENE_SCALE);
+      if (scene.width !== sw || scene.height !== sh) { scene.width = sw; scene.height = sh; }
+      g.setTransform(SCENE_SCALE, 0, 0, SCENE_SCALE, -x0 * SCENE_SCALE, -y0 * SCENE_SCALE);
+      g.globalAlpha = 1;
+      const ground = [doc.body, doc.documentElement].map(e => win.getComputedStyle(e).backgroundColor).find(c => (rgba(c) || [0, 0, 0, 0])[3] >= 0.5);
+      g.fillStyle = ground || '#fff';
+      g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      for (const { el, pseudo } of parts) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || r.right < x0 || r.left > x1 || r.bottom < y0 || r.top > y1) continue;
+        const cs = win.getComputedStyle(el, pseudo);
+        const alpha = opacityOf(el) * (pseudo ? +cs.opacity : 1);
+        if (alpha < 0.02) continue;
+        const pb = pseudo ? pseudoBox(r, cs) : r;
+        g.save();
+        g.globalAlpha = alpha;
+        for (const a of clipsOf.get(el) || []) { shape(a.getBoundingClientRect(), win.getComputedStyle(a)); g.clip(); }
+        shape(pb, cs); g.clip();
+        paintLayers(pb, cs);
+        const iw = el.tagName === 'IMG' && !pseudo ? el.complete && el.naturalWidth : el.tagName === 'VIDEO' && !pseudo ? el.readyState >= 2 && el.videoWidth : 0;
+        if (iw) {
+          const ih = el.tagName === 'IMG' ? el.naturalHeight : el.videoHeight;
+          const [px, py, pw, ph] = placeIn(cs.objectFit || 'fill', cs.objectPosition, r.width, r.height, iw, ih);
+          try { g.drawImage(el, r.left + px, r.top + py, pw, ph); } catch (e) { /* not drawable yet */ }
+        }
+        g.restore();
+      }
+    }
+
+    let raf = 0, until = 0, lost = false;
+    const now = () => (win.performance ? win.performance.now() : Date.now());
+    function draw() {
+      const box = capsuleBox(win, header);
+      if (lost || !box.w || !box.h || box.b.bottom < 0) return;
+      const dpr = Math.min(2, win.devicePixelRatio || 1), cw = Math.round(box.w * dpr), ch = Math.round(box.h * dpr);
+      if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+      compose(box);
+      // The glass's own tint, as it stands this frame (it fades between light and dark).
+      const wide = win.getComputedStyle(header, '::before').content !== 'none';
+      const tint = rgba(win.getComputedStyle(header, wide ? '::before' : null).backgroundColor) || [1, 1, 1, 0.56];
+      gl.viewport(0, 0, cw, ch);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scene);
+      gl.uniform2f(u.size, box.w, box.h);
+      gl.uniform2f(u.box, scene.width / SCENE_SCALE, scene.height / SCENE_SCALE);
+      gl.uniform1f(u.r, box.r); gl.uniform1f(u.bezel, box.bezel);
+      gl.uniform4f(u.tint, tint[0], tint[1], tint[2], tint[3]);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    function frame() { raf = 0; draw(); if (now() < until) raf = win.requestAnimationFrame(frame); }
+    function kick(ms) { until = Math.max(until, now() + ms); if (!raf) raf = win.requestAnimationFrame(frame); }
+    win.addEventListener('scroll', () => kick(120), { passive: true });
+    win.addEventListener('resize', () => kick(120));
+    new win.ResizeObserver(() => kick(0)).observe(header);
+    doc.addEventListener('load', () => kick(0), true);   // a picture arrived
+    ['transitionend', 'animationend'].forEach(t => doc.addEventListener(t, e => { if (!header.contains(e.target)) kick(0); }, true));
+    if (win.MutationObserver) new win.MutationObserver(() => kick(600)).observe(header, { attributes: true, attributeFilter: ['class'] });
+    // Something moving by itself under the glass (a slow photo, a fade): looked at twice a second.
+    win.setInterval(() => { if (!doc.hidden) kick(0); }, 500);
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; canvas.remove(); header.classList.remove('has-lens'); });
+    gather();
+    return { draw, gather };
+  }
+
   // Liquid glass (2026-10-10, the owner's choice: the five places of
   // .claude/concepts/liquid-glass.html, then the configurator's step track).
   // Here, in the one script the site, the showroom and the configurator all
@@ -534,5 +956,5 @@
 
   if (typeof document !== 'undefined' && typeof window !== 'undefined') init(document, window);
 
-  return { init, initIndicator, initProducts, initTone, luminance, mountGlass, clipCut, MOBILE_QUERY, REDUCED_QUERY, FOLD_MS };
+  return { init, initIndicator, initProducts, initTone, TONE_HOLD, initLens, edgeAt, lensAt, lensMap, placeIn, splitTop, compareKeys, luminance, mountGlass, clipCut, MOBILE_QUERY, REDUCED_QUERY, FOLD_MS };
 });

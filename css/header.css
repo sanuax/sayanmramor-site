@@ -88,9 +88,9 @@
      colour, a bright hairline along its edge. Over a dark place of the page (js/header.js puts
      .is-on-dark on the capsule) the pane turns dark glass with light letters. Everything that
      opens from the capsule -- the panels, the phone menu -- is the same glass in the same tone. */
-  --capsule-bg: rgba(255, 255, 255, 0.56);
+  --capsule-bg: rgba(255, 255, 255, 0.74);
   --capsule-solid: rgba(248, 247, 244, 0.97);   /* where there is no blur */
-  --glass-blur: blur(22px) saturate(1.8);
+  --glass-blur: blur(30px) saturate(1.6);
   --glass-edge: rgba(255, 255, 255, 0.6);
   --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 0.5px rgba(28, 29, 27, 0.1), 0 12px 32px -14px rgba(28, 29, 27, 0.4);
   --glass-fill: rgba(28, 29, 27, 0.06);         /* a pressed or current place */
@@ -106,7 +106,7 @@
 /* Dark glass: the site's own colours turned over inside the header -- its ink light, its lines and
    fills white and faint -- so the capsule, its panels and the phone menu all follow at once. */
 .site-header.is-on-dark {
-  --capsule-bg: rgba(22, 20, 18, 0.46);
+  --capsule-bg: rgba(22, 20, 18, 0.7);
   --capsule-solid: rgba(22, 20, 18, 0.94);
   --glass-edge: rgba(255, 255, 255, 0.14);
   --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.3), 0 12px 32px -14px rgba(0, 0, 0, 0.7);
@@ -114,10 +114,10 @@
   --ink: #e9e7e1; --ink-soft: rgba(233, 231, 225, 0.76); --muted: rgba(233, 231, 225, 0.56);
   --line: rgba(255, 255, 255, 0.12); --line-strong: rgba(233, 231, 225, 0.34); --surface-sunk: rgba(255, 255, 255, 0.06);
 }
-/* The glass changes tone in a third of a second -- but not on load: js/header.js sets the first
+/* The glass changes tone in half a second (2026-12-07: calmer, it no longer flickers) -- but not on load: js/header.js sets the first
    tone at once and only then .tone-ready. */
-.site-header.tone-ready { transition: background-color 0.35s var(--ease), border-color 0.35s var(--ease), box-shadow 0.35s var(--ease); }
-.site-header.tone-ready .site-logo, .site-header.tone-ready .nav-toggle { transition: color 0.35s var(--ease); }   /* the places and the buttons keep their own 150 ms */
+.site-header.tone-ready { transition: background-color 0.5s var(--ease), border-color 0.5s var(--ease), box-shadow 0.5s var(--ease); }
+.site-header.tone-ready .site-logo, .site-header.tone-ready .nav-toggle { transition: color 0.5s var(--ease); }   /* the places and the buttons keep their own 150 ms */
 /* Wide screens: the capsule's blur on a layer of its own under its contents. A blurring element
    lets nothing inside it see past it, so the panels hanging from the capsule could not blur the
    page; with the blur on this layer they can. */
@@ -127,12 +127,33 @@
     content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
     background: var(--capsule-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   }
-  .site-header.tone-ready::before { transition: background-color 0.35s var(--ease); }
+  .site-header.tone-ready::before { transition: background-color 0.5s var(--ease); }
 }
 /* Where the browser cannot blur behind it, the glass is simply solid. */
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .site-header { --capsule-bg: var(--capsule-solid); }
 }
+/* Liquid glass (2026-12-07, the owner: «как на айфоне ... эффект рыбьего глаза», the letters always
+   readable): near its edge the capsule bends the page like a thick glass rim, the middle stays
+   frosted (js/header.js initLens). In Chromium the capsule's own backdrop goes through #lg-lens,
+   which bends the rim and frosts the middle itself; in Safari and Firefox a canvas paints the rim
+   over the frost (.glass-lens). */
+.site-header.lens-svg { -webkit-backdrop-filter: url(#lg-lens) saturate(1.6); backdrop-filter: url(#lg-lens) saturate(1.6); }
+@media (min-width: 1001px) {
+  .site-header.lens-svg { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .site-header.lens-svg::before { -webkit-backdrop-filter: url(#lg-lens) saturate(1.6); backdrop-filter: url(#lg-lens) saturate(1.6); }
+}
+.glass-lens { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+/* The light on the rim: the hairline brightest where the curve faces the light (upper left) and
+   where it catches it again (lower right), as on Apple's glass; dimmer on the dark glass. */
+.site-header::after {
+  content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; pointer-events: none; padding: 1px;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.2) 16%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, 0.2) 84%, rgba(255, 255, 255, 0.8));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.site-header.is-on-dark::after { opacity: 0.5; }
+.site-header.tone-ready::after { transition: opacity 0.5s var(--ease); }
 .site-header-inner {
   position: relative; height: var(--header-h);
   /* The two sides equal while each holds what it carries (2026-11-02: with five places «Создать
@@ -363,7 +384,7 @@ html.menu-lock { overflow: hidden; }
   .js .site-header-cta { display: none; }
   .js .site-header-actions { display: none; }
   .js .site-nav { display: none; }
-  .js .site-header.tone-ready { transition: background-color 0.3s var(--ease), border-color 0.35s var(--ease), box-shadow 0.35s var(--ease); }
+  .js .site-header.tone-ready { transition: background-color 0.5s var(--ease), border-color 0.5s var(--ease), box-shadow 0.5s var(--ease); }
   .js .site-header.menu-open {
     max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));   /* the same glass as closed (2026-11-07) */
   }

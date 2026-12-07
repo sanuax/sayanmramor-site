@@ -452,10 +452,10 @@ test('the header is a floating capsule: sticky, never full width, fully rounded,
   assert.match(rule, /width: min\(1120px, calc\(100% - 2 \* var\(--gutter\)\)\); margin: calc\(12px \+ env\(safe-area-inset-top, 0px\)\) auto 0;/);
   assert.match(rule, /border-radius: 999px;/);
   // Glass since 2026-11-07 (the owner: «как в Telegram»): more see-through, a stronger blur, richer colour.
-  assert.match(rule, /--capsule-bg: rgba\(255, 255, 255, 0\.56\);/);
-  assert.match(rule, /--glass-blur: blur\(22px\) saturate\(1\.8\);/);
+  assert.match(rule, /--capsule-bg: rgba\(255, 255, 255, 0\.74\);/);
+  assert.match(rule, /--glass-blur: blur\(30px\) saturate\(1\.6\);/);
   assert.match(rule, /backdrop-filter: var\(--glass-blur\);/);
-  assert.match(header, /\.site-header\.is-on-dark \{\s*--capsule-bg: rgba\(22, 20, 18, 0\.46\);[^}]*--ink: #e9e7e1;/, 'over a dark place: dark glass, the header\'s ink turned light');
+  assert.match(header, /\.site-header\.is-on-dark \{\s*--capsule-bg: rgba\(22, 20, 18, 0\.7\);[^}]*--ink: #e9e7e1;/, 'over a dark place: dark glass, the header\'s ink turned light');
   // Everything that opens from the capsule is the same glass (the owner, 2026-11-07).
   const panel = header.slice(header.indexOf('\n.nav-panel {'), header.indexOf('}', header.indexOf('\n.nav-panel {')));
   assert.match(panel, /background: var\(--capsule-bg\);[^]*backdrop-filter: var\(--glass-blur\);/, 'the panels: the capsule\'s glass');
@@ -1543,10 +1543,10 @@ test('buttons in the page are rectangles with slightly rounded corners, as befor
   const h = fs.readFileSync(path.join(site, 'css', 'header.css'), 'utf8');
   // The header changes only on the owner's word (2026-10-14: as in master; 2026-10-15: the group titles
   // of «Изделия» as large as their links; the phone menu's «Готовые изделия» and «Контакты» with the
-  // arrow; 2026-10-19: no zoom on a double tap, the phone menu opening smoothly; «Заказать» the green main button; 2026-10-20: «Изделия» with the groups' photographs, «переноси на сайт»; its photograph without the tremble; «Фасады» with the rows' chevron; no tremble in Firefox, filmed in a real window; «Изделия» compact, the directions at an even step, «Интерьер» on one line; on a phone the capsule and its menu hold still -- no pinch, no sideways pan; 2026-10-24: the phone menu uncovered by a clip, no height animated; the «Изделия» underline in 0.2 s; 2026-11-02: «Камень» in the header, the places closer-set at 1001..1080 px so the five fit; «Создать изделие» kept inside the capsule -- each side at least what it holds, the closer set on every desktop; 2026-11-03: the phone menu's «Камень» and «Готовые изделия» as two tiles, «Контакты» with the green strip, the showroom on the tiles' columns; 2026-11-07: the capsule as glass, as in Telegram, dark glass over dark places of the page, «переноси»; the panels and the phone menu the same glass; 2026-11-12: lower by the iPhone clock where a page reaches the top of the screen, «да, делай»). Any other edit fails here -- update the fingerprint only
+  // arrow; 2026-10-19: no zoom on a double tap, the phone menu opening smoothly; «Заказать» the green main button; 2026-10-20: «Изделия» with the groups' photographs, «переноси на сайт»; its photograph without the tremble; «Фасады» with the rows' chevron; no tremble in Firefox, filmed in a real window; «Изделия» compact, the directions at an even step, «Интерьер» on one line; on a phone the capsule and its menu hold still -- no pinch, no sideways pan; 2026-10-24: the phone menu uncovered by a clip, no height animated; the «Изделия» underline in 0.2 s; 2026-11-02: «Камень» in the header, the places closer-set at 1001..1080 px so the five fit; «Создать изделие» kept inside the capsule -- each side at least what it holds, the closer set on every desktop; 2026-11-03: the phone menu's «Камень» and «Готовые изделия» as two tiles, «Контакты» with the green strip, the showroom on the tiles' columns; 2026-11-07: the capsule as glass, as in Telegram, dark glass over dark places of the page, «переноси»; the panels and the phone menu the same glass; 2026-11-12: lower by the iPhone clock where a page reaches the top of the screen, «да, делай»; 2026-12-07: liquid glass -- the rim bends the page like a lens, the light on the rim, a denser one-colour glass, «делай Б», «не таким прозрачным ... однофонная шапка»; the tone turns calmly, no flicker, «нижняя строка от эпл так не мерцает»). Any other edit fails here -- update the fingerprint only
   // together with such a word.
   const print = require('crypto').createHash('sha256').update(h.replace(/\r\n/g, '\n')).digest('hex');
-  assert.equal(print, '5685842d8dce94afd1b993b0c70860bf6e8c4e340cbed6353e72aae89b976dcb', 'css/header.css as the owner approved it');
+  assert.equal(print, 'a6231c4eba07060d7eeeffe382a7d67138dc6c0973e5ad7e26ce7271c724a018', 'css/header.css as the owner approved it');
   const btn = h.slice(h.indexOf('\n.btn {'), h.indexOf('}', h.indexOf('\n.btn {')));
   assert.match(btn, /border-radius: var\(--radius-s\);/);
   assert.match(fs.readFileSync(path.join(site, 'css', 'site.css'), 'utf8'), /--radius-s: 6px;/);
@@ -1999,4 +1999,49 @@ test('the GitHub Pages copy sends visitors to sayanmramor.ru (2026-11-16, the ow
   });
   const build = fs.readFileSync(path.join(site, 'scripts', 'build_domain.js'), 'utf8');
   assert.match(build, /data-pages-redirect/, 'scripts/build_domain.js strips the line');
+});
+
+test('the capsule\'s lens (2026-12-07): depth and outward direction in a rounded box; the rim bends most and shows fully at the edge, nothing past the band; the map pulls inward', () => {
+  const [d, nx, ny] = SiteHeader.edgeAt(200, 56, 28, 100, 2);
+  assert.ok(Math.abs(d - 2) < 1e-9 && nx === 0 && ny === -1, 'top edge: 2 px deep, facing up');
+  const [dc, cx, cy] = SiteHeader.edgeAt(200, 56, 28, 2, 28);
+  assert.ok(Math.abs(dc - 2) < 1e-9 && Math.abs(cx + 1) < 1e-9 && Math.abs(cy) < 1e-9, 'round end: facing left');
+  assert.deepEqual(SiteHeader.lensAt(0, 20), [1, 1]);
+  assert.deepEqual(SiteHeader.lensAt(20, 20), [0, 0]);
+  const map = SiteHeader.lensMap(200, 56, 28, 20);
+  const at = (x, y) => [...map.slice((y * 200 + x) * 4, (y * 200 + x) * 4 + 4)];
+  assert.ok(at(100, 0)[1] > 200 && at(100, 0)[2] > 250, 'at the top edge the glass shows what lies below it, fully');
+  assert.deepEqual(at(100, 28), [128, 128, 0, 255], 'the middle: no bend, all frost');
+  assert.deepEqual(SiteHeader.splitTop('linear-gradient(red 0%, blue 100%), url("a.png")'), ['linear-gradient(red 0%, blue 100%)', 'url("a.png")']);
+  assert.equal(SiteHeader.compareKeys([0, -Infinity], [0, -2]), -1, 'a stacking context\'s own background under its negative layers');
+  const css = fs.readFileSync(path.join(site, 'css', 'header.css'), 'utf8');
+  assert.match(css, /\.site-header\.lens-svg \{ -webkit-backdrop-filter: url\(#lg-lens\)/);
+  assert.match(css, /\.glass-lens \{ position: absolute; inset: 0; z-index: -1;/);
+});
+
+test('the capsule\'s tone does not flicker (2026-12-07): a mixed place keeps it, a clear change turns it only after TONE_HOLD ms, a change that goes back is dropped', () => {
+  const H = require(path.join(site, 'js', 'header.js'));
+  let tones = ['rgb(239, 237, 232)'], frame = null, timer = null;
+  const classes = new Set();
+  const header = { contains: el => el === header, classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), add: c => classes.add(c) },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 60 }) };
+  // each of the five points gets its own box; the tone under point i is tones[i] (or the last one)
+  const boxes = [0, 1, 2, 3, 4].map(i => ({ i, tagName: 'SECTION', getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 900 }) }));
+  const at = x => boxes[[120, 500, 880, 300, 700].indexOf(Math.round(x))];
+  const doc = { elementsFromPoint: (x) => [header, at(x)], createElement: () => ({}) };
+  const listeners = {};
+  const win = { getComputedStyle: el => ({ backgroundColor: tones[Math.min(el.i, tones.length - 1)], backgroundImage: 'none' }), requestAnimationFrame: f => { frame = f; return 1; },
+    addEventListener: (t, f) => { listeners[t] = f; }, Image: function () {}, setTimeout: (f, ms) => { timer = { f, ms }; return 7; }, clearTimeout: () => { timer = null; } };
+  H.initTone(doc, win, header);
+  frame();
+  assert.ok(!classes.has('is-on-dark'), 'light at first');
+  const D = 'rgb(12, 9, 8)', L = 'rgb(239, 237, 232)';
+  tones = [D, D, L, D, L]; listeners.scroll(); frame();
+  assert.ok(!classes.has('is-on-dark') && !timer, 'three dark of five: a photo\'s edge, the glass stays light');
+  tones = [D]; listeners.scroll(); frame();
+  assert.ok(!classes.has('is-on-dark') && timer && timer.ms === H.TONE_HOLD, 'all dark: not at once, after the hold');
+  tones = [L]; listeners.scroll(); frame();
+  assert.ok(!timer, 'light again before the hold ran out: nothing changes');
+  tones = [D]; listeners.scroll(); frame(); timer.f();
+  assert.ok(classes.has('is-on-dark'), 'dark for the whole hold: dark glass');
 });
