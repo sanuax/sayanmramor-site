@@ -584,6 +584,9 @@
     consent.addEventListener('change', () => { if (consent.checked) status.textContent = ''; });
     const phoneHint = hint(STEPS[2].hint);
     const submit = nextButton('Получить расчёт', 'submit');
+    // «Моя подборка» before the request goes (2026-12-09, the owner: it was only seen after sending,
+    // when the letter already carried it): the client sees it is attached and can leave it out.
+    const picksAsk = el(doc, 'div', { className: 'talk-picks talk-picks-ask' });
     const step3 = question(2, phoneHint, [
       el(doc, 'div', { className: 'talk-answer talk-answer-contacts', role: 'group', 'aria-labelledby': id('q2') }, [
         el(doc, 'div', { className: 'talk-contacts' }, [phoneField.el, email]),
@@ -592,6 +595,7 @@
       el(doc, 'div', { className: 'talk-extra' }, [
         file,
         el(doc, 'label', { className: 'talk-file', htmlFor: id('file') }, [el(doc, 'span', { className: 'talk-file-icon' }, [icon(doc, 'clip')]), fileName]),
+        picksAsk,
         el(doc, 'div', { className: 'offer-consent talk-consent' }, [
           consent,
           el(doc, 'label', { htmlFor: id('consent') }, [
@@ -640,33 +644,44 @@
         if (get.parentNode === box) box.replaceChild(button, get);
       });
     }
-    // «Моя подборка» (js/picks.js) goes along in the Telegram message: the request itself is
-    // not sent anywhere yet, so that is the one place it can really be attached.
+    // «Моя подборка» (js/picks.js): its link goes in the letter to the masters (leadFields: picks)
+    // and in the Telegram message. On the contact step the client sees it is attached and can
+    // leave it out; after sending, the card only says it went (no choice left to make then).
     const telegram = el(doc, 'a', { className: 'talk-ghost', href: TELEGRAM, target: '_blank', rel: 'noopener', textContent: 'Написать в Telegram' });
     const picksSlot = el(doc, 'div', { className: 'talk-picks' });
+    function picksCard(picks, address, sent) {
+      const off = state.picksOff;
+      const see = el(doc, 'a', { className: 'talk-link', href: address, target: '_blank', rel: 'noopener', textContent: 'Посмотреть' });
+      const actions = [see];
+      if (!sent) {
+        actions.push(linkButton(off ? 'Приложить' : 'Не прикладывать', () => {
+          state.picksOff = !state.picksOff;
+          renderPicks();
+          persist();
+        }));
+      }
+      const image = picksCover(picks);
+      const kicker = sent ? 'Приложена к заявке' : (off ? 'Подборка не приложена' : 'Моя подборка');
+      const meta = sent ? 'Ссылка на неё есть и в сообщении для Telegram.' : (off ? '' : 'Приложим к заявке: мастер увидит, что вы отметили.');
+      const words = el(doc, 'div', { className: 'talk-piece-words' }, [
+        el(doc, 'p', { className: 'talk-piece-kicker', textContent: kicker }),
+        el(doc, 'p', { className: 'talk-piece-title', textContent: win.Picks.label(picks) }),
+      ].concat(meta ? [el(doc, 'p', { className: 'talk-piece-meta', textContent: meta })] : []));
+      const parts = (image ? [el(doc, 'img', { className: 'talk-piece-image', loading: 'lazy', src: image, alt: '', width: '64', height: '64', decoding: 'async' })] : [])
+        .concat([words, el(doc, 'div', { className: 'talk-links talk-piece-actions' }, actions)]);
+      return el(doc, 'div', { className: 'talk-piece talk-picks-card' + (image ? '' : ' is-bare') + (off && !sent ? ' is-off' : '') }, parts);
+    }
     function renderPicks() {
       const Picks = win.Picks;
-      if (!Picks) { picksSlot.hidden = true; return; }
-      const picks = Picks.forRequest(win.location, local());
-      picksSlot.hidden = !picks;
       telegram.href = TELEGRAM;
+      const picks = Picks ? Picks.forRequest(win.location, local()) : null;
+      picksAsk.hidden = !picks;
+      picksSlot.hidden = !picks || state.picksOff;
       if (!picks) return;
       const address = win.location.origin + Picks.sharePath(picks);
       if (!state.picksOff) telegram.href = Picks.telegramUrl(TELEGRAM, Picks.requestText(summaryLine(state), address));
-      const see = el(doc, 'a', { className: 'talk-link', href: address, target: '_blank', rel: 'noopener', textContent: 'Посмотреть' });
-      const choice = linkButton(state.picksOff ? 'Приложить' : 'Не прикладывать', () => {
-        state.picksOff = !state.picksOff;
-        renderPicks();
-        persist();
-      });
-      const image = picksCover(picks);
-      const words = el(doc, 'div', { className: 'talk-piece-words' }, [
-        el(doc, 'p', { className: 'talk-piece-kicker', textContent: state.picksOff ? 'Подборка не приложена' : 'Моя подборка' }),
-        el(doc, 'p', { className: 'talk-piece-title', textContent: Picks.label(picks) }),
-      ].concat(state.picksOff ? [] : [el(doc, 'p', { className: 'talk-piece-meta', textContent: 'Ссылка на неё уже в сообщении для Telegram.' })]));
-      const parts = (image ? [el(doc, 'img', { className: 'talk-piece-image', loading: 'lazy', src: image, alt: '', width: '64', height: '64', decoding: 'async' })] : [])
-        .concat([words, el(doc, 'div', { className: 'talk-links talk-piece-actions' }, [see, choice])]);
-      picksSlot.replaceChildren(el(doc, 'div', { className: 'talk-piece talk-picks-card' + (image ? '' : ' is-bare') + (state.picksOff ? ' is-off' : '') }, parts));
+      picksAsk.replaceChildren(picksCard(picks, address, false));
+      picksSlot.replaceChildren(state.picksOff ? doc.createTextNode('') : picksCard(picks, address, true));
     }
     // The card's picture: the first stone's photograph, else the first piece's. The catalogues
     // are read once and only when there is a list to show; until then the card has no picture.
@@ -685,8 +700,20 @@
       return (piece && piece.photos && piece.photos[0]) || '';
     }
     const doneNote = el(doc, 'p', { className: 'talk-hint', textContent: DONE_NOTE });
+    // «Отправлено» (2026-12-09, the owner: like a premium app): a round badge whose tick draws itself.
+    const doneTick = doc.createElementNS(SVG_NS, 'svg');
+    doneTick.setAttribute('viewBox', '0 0 24 24');
+    doneTick.setAttribute('aria-hidden', 'true');
+    doneTick.setAttribute('focusable', 'false');
+    const doneTickPath = doc.createElementNS(SVG_NS, 'path');
+    doneTickPath.setAttribute('d', 'M6 12.6l4 4L18.2 8');
+    doneTickPath.setAttribute('pathLength', '1');
+    doneTick.appendChild(doneTickPath);
     const done = el(doc, 'section', { className: 'talk-step talk-done', 'data-step': '3', 'aria-labelledby': id('q3') }, [
-      el(doc, 'p', { className: 'talk-q', id: id('q3') }, [doc.createTextNode('Заявка '), el(doc, 'em', { textContent: 'отправлена' })]),
+      el(doc, 'div', { className: 'talk-done-head' }, [
+        el(doc, 'span', { className: 'talk-done-badge', 'aria-hidden': 'true' }, [doneTick]),
+        el(doc, 'p', { className: 'talk-q', id: id('q3') }, [doc.createTextNode('Заявка '), el(doc, 'em', { textContent: 'отправлена' })]),
+      ]),
       summary,
       passportSlot,
       picksSlot,
@@ -743,6 +770,7 @@
     doc.addEventListener('keydown', () => { viaKeys = true; }, true);
     doc.addEventListener('pointerdown', () => { viaKeys = false; }, true);
     function go(i, focus) {
+      if (i !== 3) done.classList.remove('is-fresh');
       state.current = i;
       status.textContent = '';
       render();
@@ -801,7 +829,10 @@
         if (!ok) { status.textContent = SEND_FAILED; return; }
         forgetFiles(Handoff);
         summary.textContent = summaryLine(state);
+        // only a request sent just now plays the «отправлено» moment, not one restored after a reload
+        done.classList.add('is-fresh');
         go(3);
+        if (win.navigator && win.navigator.vibrate && !(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches)) win.navigator.vibrate(18);
       });
     });
     let sending = false;

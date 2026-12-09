@@ -1495,6 +1495,38 @@ main .offer-talk .offer-noscript a { color: var(--on-dark); }
   line-height: 1.12; letter-spacing: -0.015em; color: var(--on-dark);
 }
 .talk-q em { font-style: normal; color: var(--accent-on-dark); }
+
+/* «Заявка отправлена» (2026-12-09, the owner: like a premium app): a round badge with a tick.
+   A request sent just now (.is-fresh) plays it: the badge springs in, two waves run out of it,
+   the tick draws itself, «отправлена» is wiped in, then the rest of the step rises in turn. */
+.talk-done-head { display: flex; align-items: center; gap: 18px; margin-top: 30px; }
+.talk-done-head .talk-q { margin-top: 0; }
+.talk-done-badge {
+  position: relative; flex: none; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%;
+  background: linear-gradient(180deg, #3a705a, var(--accent)); color: #fff;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.talk-done-badge svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.talk-done-badge::before, .talk-done-badge::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--accent-on-dark); opacity: 0; pointer-events: none; }
+.talk-done.is-fresh { animation: none; }
+.talk-done.is-fresh .talk-done-badge { animation: talk-done-pop 640ms linear(0, 0.25 8%, 0.82 22%, 1.08 36%, 1.1 42%, 1.02 58%, 0.99 72%, 1) both; }
+.talk-done.is-fresh .talk-done-badge::before { animation: talk-done-wave 1100ms cubic-bezier(0.2, 0.7, 0.3, 1) 180ms both; }
+.talk-done.is-fresh .talk-done-badge::after { animation: talk-done-wave 1100ms cubic-bezier(0.2, 0.7, 0.3, 1) 380ms both; }
+.talk-done.is-fresh .talk-done-badge path { stroke-dasharray: 1; animation: talk-done-draw 420ms cubic-bezier(0.65, 0, 0.35, 1) 260ms both; }
+.talk-done.is-fresh .talk-q { animation: talk-done-rise 520ms cubic-bezier(0.23, 1, 0.32, 1) 140ms both; }
+.talk-done.is-fresh .talk-q em { display: inline-block; animation: talk-done-wipe 700ms cubic-bezier(0.65, 0, 0.35, 1) 380ms both; }
+.talk-done.is-fresh > :not(.talk-done-head) { animation: talk-done-rise 560ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.talk-done.is-fresh > :nth-child(2) { animation-delay: 420ms; }
+.talk-done.is-fresh > :nth-child(3) { animation-delay: 500ms; }
+.talk-done.is-fresh > :nth-child(4) { animation-delay: 580ms; }
+.talk-done.is-fresh > :nth-child(5) { animation-delay: 660ms; }
+.talk-done.is-fresh > :nth-child(6) { animation-delay: 740ms; }
+.talk-done.is-fresh > :nth-child(n+7) { animation-delay: 820ms; }
+@keyframes talk-done-pop { from { transform: scale(0.3); opacity: 0; } }
+@keyframes talk-done-wave { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes talk-done-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes talk-done-rise { from { opacity: 0; transform: translateY(12px); filter: blur(4px); } }
+@keyframes talk-done-wipe { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% 0 -10% 0); } }
 .talk-hint { margin-top: var(--s-2); font-size: 15px; line-height: 1.55; color: var(--on-dark-muted); max-width: 40em; }
 .talk-options { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-5); }
 .talk-option {
@@ -1699,6 +1731,9 @@ main .offer-talk .offer-noscript a { color: var(--on-dark); }
   outline: 2px solid var(--accent-on-dark); outline-offset: 3px;
 }
 @media (prefers-reduced-motion: reduce) { .talk-step { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .talk-done.is-fresh *, .talk-done.is-fresh .talk-done-badge::before, .talk-done.is-fresh .talk-done-badge::after { animation: none !important; }
+}
 @media (prefers-reduced-motion: reduce) { .talk-piece { animation: none; } }
 
 /* Narrower: the photo as a strip on top, the words under it on the graphite (not over
@@ -1715,6 +1750,9 @@ main .offer-talk .offer-noscript a { color: var(--on-dark); }
   .offer-talk-photo { height: 200px; }
   .offer-talk-words { padding: 24px 20px 0; }
   .offer-talk-main { padding: 24px 20px 28px; }
+  .talk-done-head { gap: 14px; }
+  .talk-done-badge { width: 46px; height: 46px; }
+  .talk-done-badge svg { width: 23px; height: 23px; }
   .talk-answer { flex-direction: column; }
   .talk-answer-contacts { align-items: stretch; }
   .talk-fork { grid-template-columns: minmax(0, 1fr); }
