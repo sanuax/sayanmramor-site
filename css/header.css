@@ -104,8 +104,12 @@
   box-shadow: var(--glass-shadow);
 }
 /* Dark glass: the site's own colours turned over inside the header -- its ink light, its lines and
-   fills white and faint -- so the capsule, its panels and the phone menu all follow at once. */
-.site-header.is-on-dark {
+   fills white and faint -- so the capsule, its panels and the phone menu all follow at once.
+   The home page starts with .hero-top (index.html) over its dark hammam: there the capsule is dark
+   from the first frame, before js/header.js (deferred) has read the tone and set .tone-ready --
+   else it was drawn light for a moment on every return to the home page (2026-12-10, the owner). */
+.site-header.is-on-dark,
+html.hero-top .site-header:not(.tone-ready) {
   --capsule-bg: rgba(22, 20, 18, 0.7);
   --capsule-solid: rgba(22, 20, 18, 0.94);
   --glass-edge: rgba(255, 255, 255, 0.14);
@@ -152,7 +156,7 @@
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.site-header.is-on-dark::after { opacity: 0.5; }
+.site-header.is-on-dark::after, html.hero-top .site-header:not(.tone-ready)::after { opacity: 0.5; }
 .site-header.tone-ready::after { transition: opacity 0.5s var(--ease); }
 .site-header-inner {
   position: relative; height: var(--header-h);
@@ -345,17 +349,29 @@
   display: none; flex: none; width: 44px; height: 44px; border-radius: 50%;
   align-items: center; justify-content: center; background: none; border: 0; cursor: pointer; color: var(--ink);
 }
+/* Three bars and a cross: «пружина» (2026-12-10, the owner's pick of three): the outer bars
+   move to the middle and turn into the cross in one motion, with a slight spring at the end; the
+   middle one shrinks to its centre. Back the same way. The cross follows the intent: folding
+   (.menu-closing, the capsule still drawn open) it turns back at once. */
 .nav-toggle-icon, .nav-toggle-icon::before, .nav-toggle-icon::after {
-  display: block; width: 20px; height: 2px; background: currentColor; border-radius: 1px;
-  transition: transform 0.2s var(--ease), background-color 0.2s;
+  display: block; width: 20px; height: 2px; border-radius: 1px;
 }
-.nav-toggle-icon { position: relative; }
-.nav-toggle-icon::before, .nav-toggle-icon::after { content: ''; position: absolute; left: 0; }
+/* the middle bar is the icon's own background, drawn in its content box: it shrinks to its centre
+   as the padding takes the width (the icon stays 20 px, its neighbours do not move), and its colour
+   still fades with the glass's tone */
+.nav-toggle-icon {
+  position: relative; box-sizing: content-box; padding: 0; background: currentColor; background-clip: content-box;
+  transition: width 0.18s cubic-bezier(0.32, 0.72, 0, 1), padding 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.nav-toggle-icon::before, .nav-toggle-icon::after {
+  content: ''; position: absolute; left: 0; background: currentColor;
+  transition: transform 0.42s cubic-bezier(0.34, 1.32, 0.64, 1);
+}
 .nav-toggle-icon::before { top: -6px; }
 .nav-toggle-icon::after { top: 6px; }
-.menu-open .nav-toggle-icon { background: transparent; }
-.menu-open .nav-toggle-icon::before { transform: translateY(6px) rotate(45deg); }
-.menu-open .nav-toggle-icon::after { transform: translateY(-6px) rotate(-45deg); }
+.menu-open:not(.menu-closing) .nav-toggle-icon { width: 0; padding: 0 10px; }
+.menu-open:not(.menu-closing) .nav-toggle-icon::before { transform: translateY(6px) rotate(45deg); }
+.menu-open:not(.menu-closing) .nav-toggle-icon::after { transform: translateY(-6px) rotate(-45deg); }
 html.menu-lock { overflow: hidden; }
 /* A double tap on the menu button (or anywhere in the capsule) is two taps, never the
    browser zooming the page in (the owner, 2026-10-19); and since 2026-10-20 (the owner: the
@@ -392,8 +408,8 @@ html.menu-lock { overflow: hidden; }
      the menu and covers it back up with a clip in the capsule's own curve -- no height moves
      (2026-10-24, the owner); the menu's contents come in a little after and fade out as it folds. */
   .js .site-header.menu-anim { overflow: hidden; }
-  .js .site-header.menu-open .site-nav, .js .site-header.menu-open .site-header-actions { animation: menu-content-in 0.3s var(--ease) both; }
-  .js .site-header.menu-closing .site-nav, .js .site-header.menu-closing .site-header-actions { animation: menu-content-out 0.2s var(--ease) both; }
+  .js .site-header.menu-open .site-nav, .js .site-header.menu-open .site-header-actions { animation: menu-content-in 0.42s cubic-bezier(0.32, 0.72, 0, 1) 0.05s both; }
+  .js .site-header.menu-closing .site-nav, .js .site-header.menu-closing .site-header-actions { animation: menu-content-out 0.16s linear both; }
   .js .site-header.menu-open .site-header-inner { height: auto; flex-wrap: wrap; padding: 6px 6px 6px 20px; }
   .js .site-header.menu-open .site-nav {
     order: 3; flex: 1 0 100%; display: flex; flex-flow: row wrap; align-items: flex-start; align-content: flex-start; justify-content: flex-start; gap: 0 10px;
@@ -577,6 +593,7 @@ html.menu-lock { overflow: hidden; }
   .nav-shot img { transition: opacity 0.2s ease; transform: none; }
   .js .site-header.menu-open .site-nav, .js .site-header.menu-open .site-header-actions,
   .js .site-header.menu-closing .site-nav, .js .site-header.menu-closing .site-header-actions { animation: none; }
+  .nav-toggle-icon, .nav-toggle-icon::before, .nav-toggle-icon::after { transition: none; }
 }
 @media (min-width: 601px) and (max-width: 1000px) {
   .js .nav-panel-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-6); }

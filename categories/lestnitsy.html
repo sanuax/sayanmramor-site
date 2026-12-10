@@ -27,11 +27,11 @@
 <link rel="preload" href="/sayanmramor-site/assets/fonts/montserrat-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/sayanmramor-site/css/tokens.css?v=e0b292d7">
 <link rel="stylesheet" href="/sayanmramor-site/css/consent.css?v=f7d8bfe7">
-<link rel="stylesheet" href="/sayanmramor-site/css/header.css?v=a6231c4e">
-<link rel="stylesheet" href="/sayanmramor-site/css/site.css?v=eea697bd">
+<link rel="stylesheet" href="/sayanmramor-site/css/header.css?v=d61aad1e">
+<link rel="stylesheet" href="/sayanmramor-site/css/site.css?v=688e98bb">
 <link rel="stylesheet" href="/sayanmramor-site/css/stone-view.css?v=ebf816b3">
 <link rel="stylesheet" href="/sayanmramor-site/css/picks.css?v=da2f2640">
-<script src="/sayanmramor-site/js/header.js?v=eef73ab6" defer></script>
+<script src="/sayanmramor-site/js/header.js?v=f3f32fc9" defer></script>
 <script src="/sayanmramor-site/js/consent.js?v=31a54574" defer></script>
 </head>
 <body>
@@ -130,18 +130,30 @@
 
 <section class="price-path" aria-labelledby="pricePathTitle">
   <div class="price-path-inner">
-    <h2 class="price-path-title" id="pricePathTitle">Сколько стоит лестница</h2>
-    <p>Цена «от … ₽/м²» ниже - только камень. Лестницу целиком, с изготовлением, считает конфигуратор.</p>
-    <div class="price-path-ways">
-      <a class="btn btn-primary" href="/sayanmramor-calculator/sayanmramor-calculator.html?product=lestnitsa">Рассчитать свою лестницу</a>
-      <a class="btn btn-secondary" href="/sayanmramor-calculator/sayanmramor-calculator.html?product=lestnitsa&amp;stone=volakas&amp;pv=1&amp;productSubcategory=STAIR-01&amp;length=4000&amp;width=1000&amp;stair-marches=1&amp;stepCountInput=16">Открыть пример расчёта</a>
+    <div class="price-path-main">
+      <p class="section-kicker">Расчёт лестницы</p>
+      <h2 class="price-path-title" id="pricePathTitle">Сколько стоит лестница</h2>
+      <p>Цена «от … ₽/м²» ниже - только камень. Лестницу целиком, с изготовлением, считает конфигуратор.</p>
+      <div class="price-path-ways">
+        <a class="btn btn-primary" href="/sayanmramor-calculator/sayanmramor-calculator.html?product=lestnitsa">Рассчитать свою лестницу</a>
+      </div>
     </div>
-    <p class="price-path-note">Пример: прямая лестница 4000 × 1000 мм, 16 ступеней, мрамор Volakas.</p>
+    <div class="price-path-example">
+      <p class="section-kicker">Пример расчёта</p>
+      <dl class="price-path-spec">
+        <div><dt>Лестница</dt><dd>Прямая</dd></div>
+        <div><dt>Размер</dt><dd>4000 × 1000 мм</dd></div>
+        <div><dt>Ступени</dt><dd>16</dd></div>
+        <div><dt>Камень</dt><dd>Мрамор Volakas</dd></div>
+      </dl>
+      <a class="btn btn-secondary price-path-open" href="/sayanmramor-calculator/sayanmramor-calculator.html?product=lestnitsa&amp;stone=volakas&amp;pv=1&amp;productSubcategory=STAIR-01&amp;length=4000&amp;width=1000&amp;stair-marches=1&amp;stepCountInput=16">Открыть пример расчёта</a>
+    </div>
   </div>
 </section>
 
 <section class="stone-section" aria-labelledby="stoneTitle">
   <div class="stone-head">
+    <p class="section-kicker">Каталог камня</p>
     <h2 id="stoneTitle">Камень</h2>
     <p>Выберите камень, а размеры и стоимость изделия посчитает конфигуратор.</p>
   </div>
@@ -149,10 +161,10 @@
     <details class="stone-advice-fold">
       <summary><h3 class="stone-advice-title">Какой камень выбрать для лестницы</h3></summary>
       <ul class="stone-advice-list">
-        <li><b>Гранит и кварцит</b> - самые твёрдые, медленнее всего истираются: для лестниц, по которым много ходят, для крыльца и уличных ступеней.</li>
-        <li><b>Мрамор</b> - классическая лестница в доме. Он мягче гранита, и на ступенях, особенно у края, полировка со временем тускнеет.</li>
-        <li><b>Фактура</b> - полированная ступень скользкая, особенно мокрая. На улице и у входа обычно выбирают матовую или шероховатую поверхность: какие фактуры возможны для выбранного камня, спросите в заявке.</li>
-        <li><b>Хватит ли камня</b> - ступени одной лестницы режут из нескольких плит, а у части камней в каталоге всего одна-две плиты. Хватит ли выбранного камня на ваш марш, конфигуратор покажет в итоге расчёта.</li>
+        <li><b>Гранит и кварцит</b><span class="stone-advice-dash"> - </span><span class="stone-advice-text">самые твёрдые, медленнее всего истираются: для лестниц, по которым много ходят, для крыльца и уличных ступеней.</span></li>
+        <li><b>Мрамор</b><span class="stone-advice-dash"> - </span><span class="stone-advice-text">классическая лестница в доме. Он мягче гранита, и на ступенях, особенно у края, полировка со временем тускнеет.</span></li>
+        <li><b>Фактура</b><span class="stone-advice-dash"> - </span><span class="stone-advice-text">полированная ступень скользкая, особенно мокрая. На улице и у входа обычно выбирают матовую или шероховатую поверхность: какие фактуры возможны для выбранного камня, спросите в заявке.</span></li>
+        <li><b>Хватит ли камня</b><span class="stone-advice-dash"> - </span><span class="stone-advice-text">ступени одной лестницы режут из нескольких плит, а у части камней в каталоге всего одна-две плиты. Хватит ли выбранного камня на ваш марш, конфигуратор покажет в итоге расчёта.</span></li>
       </ul>
     </details>
     <div class="stone-ways" role="group" aria-label="Показать в каталоге" hidden>

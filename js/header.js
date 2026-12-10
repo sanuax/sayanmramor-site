@@ -17,9 +17,12 @@
   const MOBILE_QUERY = '(max-width: 1000px)';
   const REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
   const FOLD_MS = 260;   // a little longer than the fold (0.18 s): the fallback when no animationend comes
-  const MENU_OPEN_MS = 300;   // the phone capsule uncovering the menu
-  const MENU_CLOSE_MS = 220;  // and covering it back up
-  const MENU_EASE = 'cubic-bezier(0.22, 0.68, 0.24, 1)';   // css --ease
+  // The phone capsule uncovering the menu and covering it back up, as an iOS sheet moves: the
+  // drawer curve, a large surface given a little longer (2026-12-10, the owner: «коряво
+  // раскрывается, не плавно» -- the old ease ran 90 % of the way in the first half).
+  const MENU_OPEN_MS = 420;
+  const MENU_CLOSE_MS = 280;
+  const MENU_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
   // «Изделия» with the groups' photographs (2026-10-20, the owner: «переноси на сайт»). Built on
   // the panel's own markup -- the groups, their titles, their links -- so the configurator's copy
@@ -587,9 +590,39 @@
     }
     return px;
   }
-  function lensFilter(url, w, h) {
-    return '<filter id="lg-lens" x="0" y="0" width="' + w + '" height="' + h + '" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">' +
-      '<feImage href="' + url + '" x="0" y="0" width="' + w + '" height="' + h + '" preserveAspectRatio="none" result="map"/>' +
+  // The map laid from nine pieces (2026-12-10, the owner: on a phone the glass came on only after
+  // the menu had opened): a rounded box's map is four equal corners, four edges that do not change
+  // along their side, and a flat middle. The pieces come from the smallest such box (2r + 1 square)
+  // and are built once per radius; a new size only moves them -- no new map, no new picture.
+  const LENS_TILES = ['tl', 't', 'tr', 'l', 'rt', 'bl', 'b', 'br'];
+  function lensTiles(r, bezel) {
+    const n = 2 * r + 1, full = lensMap(n, n, r, bezel);
+    const cut = (x, y, w, h) => {
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let j = 0; j < h; j++) data.set(full.subarray(((y + j) * n + x) * 4, ((y + j) * n + x + w) * 4), j * w * 4);
+      return { w, h, data };
+    };
+    return {
+      tl: cut(0, 0, r, r), t: cut(r, 0, 1, r), tr: cut(r + 1, 0, r, r),
+      l: cut(0, r, r, 1), rt: cut(r + 1, r, r, 1),
+      bl: cut(0, r + 1, r, r), b: cut(r, r + 1, 1, r), br: cut(r + 1, r + 1, r, r)
+    };
+  }
+  // Where each piece lies in a box w×h (the edges stretched along their side; 0 long where the
+  // round ends meet).
+  function lensPlaces(w, h, r) {
+    const mw = Math.max(0, w - 2 * r), mh = Math.max(0, h - 2 * r);
+    return [
+      { key: 'tl', x: 0, y: 0, width: r, height: r }, { key: 't', x: r, y: 0, width: mw, height: r }, { key: 'tr', x: w - r, y: 0, width: r, height: r },
+      { key: 'l', x: 0, y: r, width: r, height: mh }, { key: 'rt', x: w - r, y: r, width: r, height: mh },
+      { key: 'bl', x: 0, y: h - r, width: r, height: r }, { key: 'b', x: r, y: h - r, width: mw, height: r }, { key: 'br', x: w - r, y: h - r, width: r, height: r }
+    ];
+  }
+  function lensFilter(urls) {
+    return '<filter id="lg-lens" x="0" y="0" width="1" height="1" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">' +
+      '<feFlood flood-color="rgb(128,128,0)" result="flat"/>' +
+      LENS_TILES.map(k => '<feImage data-tile="' + k + '" href="' + urls[k] + '" preserveAspectRatio="none" result="m-' + k + '"/>').join('') +
+      '<feMerge result="map"><feMergeNode in="flat"/>' + LENS_TILES.map(k => '<feMergeNode in="m-' + k + '"/>').join('') + '</feMerge>' +
       '<feGaussianBlur in="SourceGraphic" stdDeviation="' + LENS.frost + '" edgeMode="duplicate" result="frost"/>' +
       '<feDisplacementMap in="SourceGraphic" in2="map" scale="' + 2 * LENS.shift + '" xChannelSelector="R" yChannelSelector="G" result="bent"/>' +
       '<feGaussianBlur in="bent" stdDeviation="0.6" edgeMode="duplicate" result="rim"/>' +
@@ -616,16 +649,31 @@
     holder.innerHTML = '<svg id="lg-lens-defs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"></svg>';
     const svg = holder.firstChild;
     doc.body.appendChild(svg);
-    let size = '';
+    let pieces = '', size = '';
+    const picture = t => {
+      const c = doc.createElement('canvas'); c.width = t.w; c.height = t.h;
+      const g = c.getContext('2d'), img = g.createImageData(t.w, t.h);
+      img.data.set(t.data); g.putImageData(img, 0, 0);
+      return c.toDataURL();
+    };
+    // On every size, the phone menu opening included: the pieces move, the filter grows with the box.
     function fit() {
-      const { w, h, r, bezel } = capsuleBox(win, header);
-      if (!w || !h || size === w + 'x' + h + 'x' + r) return;
-      size = w + 'x' + h + 'x' + r;
-      const c = doc.createElement('canvas'); c.width = w; c.height = h;
-      const g = c.getContext('2d'), img = g.createImageData(w, h);
-      img.data.set(lensMap(w, h, r, bezel));
-      g.putImageData(img, 0, 0);
-      svg.innerHTML = lensFilter(c.toDataURL(), w, h);
+      const box = capsuleBox(win, header), r = Math.floor(box.r), { w, h, bezel } = box;
+      if (!w || !h || !r) return;
+      if (pieces !== r + 'x' + bezel) {
+        pieces = r + 'x' + bezel; size = '';
+        const tiles = lensTiles(r, bezel), urls = {};
+        LENS_TILES.forEach(k => { urls[k] = picture(tiles[k]); });
+        svg.innerHTML = lensFilter(urls);
+      }
+      if (size === w + 'x' + h) return;
+      size = w + 'x' + h;
+      const filter = svg.firstChild;
+      filter.setAttribute('width', w); filter.setAttribute('height', h);
+      lensPlaces(w, h, r).forEach(({ key, x, y, width, height }) => {
+        const im = filter.querySelector('[data-tile="' + key + '"]');
+        im.setAttribute('x', x); im.setAttribute('y', y); im.setAttribute('width', width); im.setAttribute('height', height);
+      });
       header.classList.add('lens-svg');
     }
     new win.ResizeObserver(fit).observe(header);
@@ -890,9 +938,12 @@
 
     let raf = 0, until = 0, lost = false;
     const now = () => (win.performance ? win.performance.now() : Date.now());
-    function draw() {
+    // force: the phone menu has just taken its new size -- drawn once, before its first frame, so
+    // the glass is on from the start; while it moves it is not drawn again (the page under it stands still).
+    function draw(force) {
+      if (lost || (!force && header.classList.contains('menu-anim'))) return;
       const box = capsuleBox(win, header);
-      if (lost || !box.w || !box.h || box.b.bottom < 0) return;
+      if (!box.w || !box.h || box.b.bottom < 0) return;
       const dpr = Math.min(2, win.devicePixelRatio || 1), cw = Math.round(box.w * dpr), ch = Math.round(box.h * dpr);
       if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
       compose(box);
@@ -912,7 +963,7 @@
     function kick(ms) { until = Math.max(until, now() + ms); if (!raf) raf = win.requestAnimationFrame(frame); }
     win.addEventListener('scroll', () => kick(120), { passive: true });
     win.addEventListener('resize', () => kick(120));
-    new win.ResizeObserver(() => kick(0)).observe(header);
+    new win.ResizeObserver(() => { if (header.classList.contains('menu-anim')) draw(true); else kick(0); }).observe(header);
     doc.addEventListener('load', () => kick(0), true);   // a picture arrived
     ['transitionend', 'animationend'].forEach(t => doc.addEventListener(t, e => { if (!header.contains(e.target)) kick(0); }, true));
     if (win.MutationObserver) new win.MutationObserver(() => kick(600)).observe(header, { attributes: true, attributeFilter: ['class'] });
@@ -956,5 +1007,5 @@
 
   if (typeof document !== 'undefined' && typeof window !== 'undefined') init(document, window);
 
-  return { init, initIndicator, initProducts, initTone, TONE_HOLD, initLens, edgeAt, lensAt, lensMap, placeIn, splitTop, compareKeys, luminance, mountGlass, clipCut, MOBILE_QUERY, REDUCED_QUERY, FOLD_MS };
+  return { init, initIndicator, initProducts, initTone, TONE_HOLD, initLens, edgeAt, lensAt, lensMap, lensTiles, lensPlaces, placeIn, splitTop, compareKeys, luminance, mountGlass, clipCut, MOBILE_QUERY, REDUCED_QUERY, FOLD_MS };
 });

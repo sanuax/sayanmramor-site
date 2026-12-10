@@ -457,7 +457,7 @@ test('the header is a floating capsule: sticky, never full width, fully rounded,
   assert.match(rule, /--capsule-bg: rgba\(255, 255, 255, 0\.74\);/);
   assert.match(rule, /--glass-blur: blur\(30px\) saturate\(1\.6\);/);
   assert.match(rule, /backdrop-filter: var\(--glass-blur\);/);
-  assert.match(header, /\.site-header\.is-on-dark \{\s*--capsule-bg: rgba\(22, 20, 18, 0\.7\);[^}]*--ink: #e9e7e1;/, 'over a dark place: dark glass, the header\'s ink turned light');
+  assert.match(header, /\.site-header\.is-on-dark[^{]*\{\s*--capsule-bg: rgba\(22, 20, 18, 0\.7\);[^}]*--ink: #e9e7e1;/, 'over a dark place: dark glass, the header\'s ink turned light');
   // Everything that opens from the capsule is the same glass (the owner, 2026-11-07).
   const panel = header.slice(header.indexOf('\n.nav-panel {'), header.indexOf('}', header.indexOf('\n.nav-panel {')));
   assert.match(panel, /background: var\(--capsule-bg\);[^]*backdrop-filter: var\(--glass-blur\);/, 'the panels: the capsule\'s glass');
@@ -1546,10 +1546,10 @@ test('buttons in the page are rectangles with slightly rounded corners, as befor
   const h = fs.readFileSync(path.join(site, 'css', 'header.css'), 'utf8');
   // The header changes only on the owner's word (2026-10-14: as in master; 2026-10-15: the group titles
   // of «Изделия» as large as their links; the phone menu's «Готовые изделия» and «Контакты» with the
-  // arrow; 2026-10-19: no zoom on a double tap, the phone menu opening smoothly; «Заказать» the green main button; 2026-10-20: «Изделия» with the groups' photographs, «переноси на сайт»; its photograph without the tremble; «Фасады» with the rows' chevron; no tremble in Firefox, filmed in a real window; «Изделия» compact, the directions at an even step, «Интерьер» on one line; on a phone the capsule and its menu hold still -- no pinch, no sideways pan; 2026-10-24: the phone menu uncovered by a clip, no height animated; the «Изделия» underline in 0.2 s; 2026-11-02: «Камень» in the header, the places closer-set at 1001..1080 px so the five fit; «Создать изделие» kept inside the capsule -- each side at least what it holds, the closer set on every desktop; 2026-11-03: the phone menu's «Камень» and «Готовые изделия» as two tiles, «Контакты» with the green strip, the showroom on the tiles' columns; 2026-11-07: the capsule as glass, as in Telegram, dark glass over dark places of the page, «переноси»; the panels and the phone menu the same glass; 2026-11-12: lower by the iPhone clock where a page reaches the top of the screen, «да, делай»; 2026-12-07: liquid glass -- the rim bends the page like a lens, the light on the rim, a denser one-colour glass, «делай Б», «не таким прозрачным ... однофонная шапка»; the tone turns calmly, no flicker, «нижняя строка от эпл так не мерцает»). Any other edit fails here -- update the fingerprint only
+  // arrow; 2026-10-19: no zoom on a double tap, the phone menu opening smoothly; «Заказать» the green main button; 2026-10-20: «Изделия» with the groups' photographs, «переноси на сайт»; its photograph without the tremble; «Фасады» with the rows' chevron; no tremble in Firefox, filmed in a real window; «Изделия» compact, the directions at an even step, «Интерьер» on one line; on a phone the capsule and its menu hold still -- no pinch, no sideways pan; 2026-10-24: the phone menu uncovered by a clip, no height animated; the «Изделия» underline in 0.2 s; 2026-11-02: «Камень» in the header, the places closer-set at 1001..1080 px so the five fit; «Создать изделие» kept inside the capsule -- each side at least what it holds, the closer set on every desktop; 2026-11-03: the phone menu's «Камень» and «Готовые изделия» as two tiles, «Контакты» with the green strip, the showroom on the tiles' columns; 2026-11-07: the capsule as glass, as in Telegram, dark glass over dark places of the page, «переноси»; the panels and the phone menu the same glass; 2026-11-12: lower by the iPhone clock where a page reaches the top of the screen, «да, делай»; 2026-12-07: liquid glass -- the rim bends the page like a lens, the light on the rim, a denser one-colour glass, «делай Б», «не таким прозрачным ... однофонная шапка»; the tone turns calmly, no flicker, «нижняя строка от эпл так не мерцает»; 2026-12-10: on the home page dark from the first frame, before the script reads the tone, «на мгновения шапка становится светлой, хотя должна быть темной»; the phone menu opening as an iOS sheet with the glass at rest while it moves, the three bars meeting before they turn into the cross, «шапка корява расскрывается, не плавно, также анимация из 3 полосок в крестик не красивая»; the liquid glass on from the first frame of the opening, «эффект ликвид гласс не сразу накладывается»; the menu button «пружина», «Иконка меню: вариант А (пружина)»). Any other edit fails here -- update the fingerprint only
   // together with such a word.
   const print = require('crypto').createHash('sha256').update(h.replace(/\r\n/g, '\n')).digest('hex');
-  assert.equal(print, 'a6231c4eba07060d7eeeffe382a7d67138dc6c0973e5ad7e26ce7271c724a018', 'css/header.css as the owner approved it');
+  assert.equal(print, 'd61aad1e4e6001b18ae7af389b264bc964d7a9d76ae0a755701c012d23531d3a', 'css/header.css as the owner approved it');
   const btn = h.slice(h.indexOf('\n.btn {'), h.indexOf('}', h.indexOf('\n.btn {')));
   assert.match(btn, /border-radius: var\(--radius-s\);/);
   assert.match(fs.readFileSync(path.join(site, 'css', 'site.css'), 'utf8'), /--radius-s: 6px;/);
@@ -1966,7 +1966,7 @@ test('every direction page says which stone suits it; the spa, hammams and pools
   });
   ['hammamy', 'spa-zony', 'basseyny'].forEach(slug => {
     const html = fs.readFileSync(path.join(dir, slug + '.html'), 'utf8');
-    assert.match(html, /<li><b>Природные антисептики<\/b> - Часть камней принято считать природными антисептиками\. Талькохлорит/, slug);
+    assert.match(html, /<li><b>Природные антисептики<\/b><span class="stone-advice-dash"> - <\/span><span class="stone-advice-text">Часть камней принято считать природными антисептиками\. Талькохлорит/, slug);
     assert.match(html, /<section class="advice-section" aria-labelledby="adviceTitle">/, slug + ': no stone catalogue here, the block has a section of its own');
     assert.doesNotMatch(html, /class="stone-section/, slug + ': and is not taken for a gallery');
     assert.match(html, /kamen\.html\?q=Талькохлорит/, slug + ': a way to the stone');
@@ -1987,7 +1987,47 @@ test('the stone window does not repeat the price sentence (it has the price row)
   const stairs = fs.readFileSync(path.join(site, 'categories', 'lestnitsy.html'), 'utf8');
   const ways = stairs.slice(stairs.indexOf('<div class="price-path-ways">'), stairs.indexOf('</div>', stairs.indexOf('<div class="price-path-ways">')));
   const links = [...ways.matchAll(/<a class="btn (btn-primary|btn-secondary)" href="([^"]+)">([^<]+)<\/a>/g)].map(m => [m[1], m[3], m[2].includes('&amp;stone=volakas')]);
-  assert.deepEqual(links, [['btn-primary', 'Рассчитать свою лестницу', false], ['btn-secondary', 'Открыть пример расчёта', true]]);
+  assert.deepEqual(links, [['btn-primary', 'Рассчитать свою лестницу', false]]);
+});
+
+// 2026-12-10, the owner: «вставки под фотками изделий выглядят оч плохо… в премиум класс переведи… восхитись
+// калькулятором»; «светлая плита только не забывай про длинное тире». The staircase's price block: a light slab
+// in the configurator's language -- a small capitals kicker, the way in, and the worked example as a card of
+// its parameters (the line «Пример: …» became its rows) with the way to open it.
+// 2026-12-10 (the owner: «в премиум класс… светлая плита»): the stone advice is a light slab too -- each line a
+// card, its name over its words; the « - » between them stays in the page (read without the styles it is the
+// same line) and only the card hides it. The catalogue's heading carries a small capitals kicker.
+test('the stone advice on all 13 directions: each line a card of name and words, the dash kept for plain reading; the catalogue heading has its kicker', () => {
+  const dir = path.join(site, 'categories');
+  fs.readdirSync(dir).forEach(f => {
+    const html = fs.readFileSync(path.join(dir, f), 'utf8');
+    const items = [...html.matchAll(/<li><b>[^<]+<\/b>[^]*?<\/li>/g)].map(m => m[0]);
+    assert.ok(items.length >= 3, f);
+    items.forEach(li => assert.match(li, /^<li><b>[^<]+<\/b><span class="stone-advice-dash"> - <\/span><span class="stone-advice-text">[^]+<\/span><\/li>$/, f + ': ' + li.slice(0, 60)));
+    if (html.includes('id="stoneGrid"')) assert.match(html, /<div class="stone-head">\s*<p class="section-kicker">Каталог камня<\/p>\s*<h2 id="stoneTitle">Камень<\/h2>/, f);
+  });
+  const css = fs.readFileSync(path.join(site, 'css', 'site.css'), 'utf8');
+  assert.match(css, /\.stone-advice-dash \{ display: none; \}/);
+  assert.match(css, /\.stone-advice-list \{[^}]*grid-template-columns: repeat\(auto-fit, minmax\(200px, 1fr\)\);/);
+  assert.match(css, /\.stone-advice-text::first-letter \{ text-transform: uppercase; \}/);
+});
+
+test('the staircase price block is a light slab: the way in on the left, the worked example as a card of parameters on the right', () => {
+  const stairs = fs.readFileSync(path.join(site, 'categories', 'lestnitsy.html'), 'utf8');
+  const at = stairs.indexOf('<section class="price-path"');
+  const block = stairs.slice(at, stairs.indexOf('</section>', at));
+  assert.match(block, /<div class="price-path-main">\s*<p class="section-kicker">Расчёт лестницы<\/p>\s*<h2 class="price-path-title" id="pricePathTitle">Сколько стоит лестница<\/h2>/);
+  const card = block.slice(block.indexOf('<div class="price-path-example">'));
+  assert.match(card, /<p class="section-kicker">Пример расчёта<\/p>/);
+  const rows = [...card.matchAll(/<div><dt>([^<]+)<\/dt><dd>([^<]+)<\/dd><\/div>/g)].map(m => [m[1], m[2]]);
+  assert.deepEqual(rows, [['Лестница', 'Прямая'], ['Размер', '4000 × 1000 мм'], ['Ступени', '16'], ['Камень', 'Мрамор Volakas']]);
+  assert.match(card, /<a class="btn btn-secondary price-path-open" href="\/sayanmramor-calculator\/sayanmramor-calculator\.html\?product=lestnitsa&amp;stone=volakas&amp;pv=1&amp;productSubcategory=STAIR-01&amp;length=4000&amp;width=1000&amp;stair-marches=1&amp;stepCountInput=16">Открыть пример расчёта<\/a>/);
+  assert.ok(!block.includes('price-path-note'), 'the example line is the card now');
+  assert.doesNotMatch(block, /—|!/);
+  const css = fs.readFileSync(path.join(site, 'css', 'site.css'), 'utf8');
+  assert.match(css, /\.section-kicker \{[^}]*text-transform: uppercase;/);
+  assert.match(css, /\.price-path-inner \{[^}]*display: grid; grid-template-columns: minmax\(0, 1\.3fr\) minmax\(0, 1fr\);/);
+  assert.doesNotMatch(css.slice(css.indexOf('.section-kicker'), css.indexOf('.stone-price-note')), /—/, 'no long dash in what the CSS writes either');
 });
 
 test('the GitHub Pages copy sends visitors to sayanmramor.ru (2026-11-16, the owner): every page, first thing after the charset; the domain build strips it', () => {
@@ -2122,4 +2162,58 @@ test('the policy tells about the room photo', () => {
     .forEach(w => assert.ok(p.includes(w), w));
   assert.match(p, /Редакция от \d\d\.\d\d\.2026/);
   assert.doesNotMatch(read('soglasie.html'), /—/);   // the old clauses of the policy stay as they were
+});
+
+test('home page: the capsule is dark glass from the first frame over the dark hero, before js/header.js has read the tone (2026-12-10, the owner: back on the home page it flashed light)', () => {
+  const header = fs.readFileSync(path.join(site, 'css', 'header.css'), 'utf8');
+  assert.match(fs.readFileSync(path.join(site, 'index.html'), 'utf8'), /<html lang="ru" class="hero-top">/, 'the home page starts with .hero-top');
+  assert.match(header, /\.site-header\.is-on-dark,\s*html\.hero-top \.site-header:not\(\.tone-ready\) \{\s*--capsule-bg: rgba\(22, 20, 18, 0\.7\);/);
+  assert.match(header, /\.site-header\.is-on-dark::after, html\.hero-top \.site-header:not\(\.tone-ready\)::after \{ opacity: 0\.5; \}/);
+});
+
+// 2026-12-10, the owner: on a phone the capsule «коряво раскрывается, не плавно», and the three
+// bars turning into a cross were not pretty.
+test('phone menu: the liquid glass is on from the first frame of the opening, and a new size costs no new map (2026-12-10, the owner: «эффект ликвид гласс не сразу накладывается»)', () => {
+  // The map is laid from nine pieces built once per corner radius: four corners, four edges
+  // stretched along their side, the flat middle. Put together at any size they are the whole map.
+  const H = require(path.join(site, 'js', 'header.js'));
+  [[200, 56, 28, 20], [343, 796, 28, 20], [120, 60, 30, 20], [80, 57, 28, 20]].forEach(([w, h, r, bezel]) => {
+    const tiles = H.lensTiles(r, bezel), whole = H.lensMap(w, h, r, bezel), laid = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < laid.length; i += 4) laid.set([128, 128, 0, 255], i);
+    H.lensPlaces(w, h, r).forEach(({ key, x, y, width, height }) => {
+      const t = tiles[key];
+      for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+        const si = ((t.h === 1 ? 0 : j) * t.w + (t.w === 1 ? 0 : i)) * 4, di = ((y + j) * w + x + i) * 4;
+        laid.set(t.data.subarray(si, si + 4), di);
+      }
+    });
+    assert.deepEqual(Buffer.from(laid), Buffer.from(whole), w + 'x' + h);
+  });
+  const js = fs.readFileSync(path.join(site, 'js', 'header.js'), 'utf8');
+  const css = fs.readFileSync(path.join(site, 'css', 'header.css'), 'utf8');
+  const svg = js.slice(js.indexOf('function lensSvg('), js.indexOf('function lensCanvas('));
+  assert.doesNotMatch(svg, /menu-anim/, 'the lens is not put aside while the menu moves');
+  assert.doesNotMatch(css, /\.menu-anim[^{]*\{[^}]*(backdrop-filter|opacity: 0)/, 'no plain frost and no hidden rim mid-animation');
+  const canvas = js.slice(js.indexOf('function lensCanvas('), js.indexOf('// Liquid glass (2026-10-10'));
+  assert.match(canvas, /new win\.ResizeObserver\(\(\) => \{ if \(header\.classList\.contains\('menu-anim'\)\) draw\(true\); else kick\(0\); \}\)/, 'Safari: drawn once at the menu\'s size before its first frame');
+  assert.match(canvas, /if \(lost \|\| \(!force && header\.classList\.contains\('menu-anim'\)\)\) return;/, 'and not again each frame while it moves');
+});
+
+test('phone menu: the capsule opens like an iOS sheet -- the drawer curve, 420 ms down and 280 ms up', () => {
+  const js = fs.readFileSync(path.join(site, 'js', 'header.js'), 'utf8');
+  assert.match(js, /const MENU_OPEN_MS = 420;/);
+  assert.match(js, /const MENU_CLOSE_MS = 280;/);
+  assert.match(js, /const MENU_EASE = 'cubic-bezier\(0\.32, 0\.72, 0, 1\)';/);
+});
+
+test('the menu button: «пружина» (the owner\'s pick, 2026-12-10) -- the outer bars turn into the cross in one springy motion, the middle one shrinks to its centre', () => {
+  const css = fs.readFileSync(path.join(site, 'css', 'header.css'), 'utf8');
+  // the cross follows the intent: folding (.menu-closing, the capsule still drawn open) it turns back at once
+  const X = '\\.menu-open:not\\(\\.menu-closing\\) \\.nav-toggle-icon';
+  assert.match(css, new RegExp(X + '::before \\{ transform: translateY\\(6px\\) rotate\\(45deg\\); \\}'));
+  assert.match(css, new RegExp(X + '::after \\{ transform: translateY\\(-6px\\) rotate\\(-45deg\\); \\}'));
+  assert.match(css, new RegExp(X + ' \\{ width: 0; padding: 0 10px; \\}'), 'the middle bar shrinks to its centre');
+  assert.match(css, /\.nav-toggle-icon::before, \.nav-toggle-icon::after \{[^}]*transition: transform 0\.42s cubic-bezier\(0\.34, 1\.32, 0\.64, 1\);/, 'one motion, a slight spring');
+  assert.match(css, /\.nav-toggle-icon \{[^}]*box-sizing: content-box; padding: 0; background: currentColor; background-clip: content-box;[^}]*transition: width 0\.18s cubic-bezier\([^)]*\), padding 0\.18s/, 'a plain colour, so it fades with the glass\'s tone');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^]*\.nav-toggle-icon, \.nav-toggle-icon::before, \.nav-toggle-icon::after \{ transition: none; \}/);
 });
