@@ -134,10 +134,20 @@ h3 { font-size: var(--fs-h3); }
   background: linear-gradient(90deg, rgba(12, 9, 8, 0.88) 0, rgba(12, 9, 8, 0.7) 28%, rgba(12, 9, 8, 0.25) 50%, rgba(12, 9, 8, 0) 66%);
 }
 .home-hero-content { position: relative; z-index: 1; padding-top: calc(74px + env(safe-area-inset-top, 0px) + clamp(40px, 12vh, 140px)); padding-bottom: var(--s-8); }
-.home-hero h1 { max-width: 460px; font-size: clamp(36px, 3.4vw, 52px); line-height: 1.06; letter-spacing: -0.03em; margin-bottom: var(--s-5); text-wrap: balance; color: var(--on-dark); }
-.home-hero .lead { max-width: 420px; margin-bottom: var(--s-6); color: var(--on-dark); }   /* full light, not the muted grey, on the veil */
-.home-hero .btn-secondary { color: var(--on-dark); border-color: rgba(233, 231, 225, 0.42); }
-@media (hover: hover) { .home-hero .btn-secondary:hover { border-color: var(--on-dark); } }
+/* The words, set quieter and larger (2026-12-14, the owner: «кнопочки и текст премиально оформить, не перегружая hero»):
+   the headline in a lighter weight with tighter letters, the lead a size larger, and the two actions as
+   pills like the header's -- «Заказать» the verde pill with a thin light edge on top, «Создать изделие»
+   frosted glass over the photo. */
+.home-hero h1 { max-width: 520px; font-size: clamp(38px, 3.8vw, 58px); font-weight: 500; line-height: 1.02; letter-spacing: -0.035em; margin-bottom: var(--s-5); text-wrap: balance; color: var(--on-dark); }
+.home-hero .lead { max-width: 440px; margin-bottom: var(--s-6); font-size: 17px; line-height: 1.55; color: var(--on-dark); text-wrap: pretty; }   /* full light, not the muted grey, on the veil */
+.home-hero .home-actions { gap: 12px; }
+.home-hero .btn { min-height: 52px; padding: 0 30px; border-radius: 999px; font-size: 15px; font-weight: 600; letter-spacing: 0.005em; }
+.home-hero .btn-primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 28px -12px rgba(0, 0, 0, 0.7); }
+.home-hero .btn-secondary {
+  color: var(--on-dark); border-color: rgba(233, 231, 225, 0.24); background: rgba(233, 231, 225, 0.08);
+  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+}
+@media (hover: hover) { .home-hero .btn-secondary:hover { border-color: rgba(233, 231, 225, 0.5); background: rgba(233, 231, 225, 0.14); } }
 .home-actions { display: flex; flex-wrap: wrap; gap: var(--s-3); }
 @media (max-width: 1000px) {
   .js .home-hero { margin-top: calc(-66px - env(safe-area-inset-top, 0px)); }   /* the phone capsule: 8 + 56 + 2 px, and the clock above it */
@@ -153,8 +163,8 @@ h3 { font-size: var(--fs-h3); }
     display: flex; flex-direction: column; align-items: center; justify-content: safe center;
     padding-top: 0; padding-bottom: 0; text-align: center;
   }
-  .home-hero h1 { max-width: 760px; font-size: clamp(32px, min(3.4vw, 5vh), 52px); margin-bottom: var(--s-4); }
-  .home-hero .lead { max-width: 640px; margin-bottom: var(--s-5); }
+  .home-hero h1 { max-width: 900px; font-size: clamp(34px, min(4.2vw, 6.2vh), 66px); margin-bottom: var(--s-4); }
+  .home-hero .lead { max-width: 600px; margin-bottom: var(--s-6); }
   .home-hero .home-actions { justify-content: center; }
   .home-hero-picture::after {
     background: linear-gradient(180deg, rgba(12, 9, 8, 0.82) 0, rgba(12, 9, 8, 0.66) 38%, rgba(12, 9, 8, 0.28) 62%, rgba(12, 9, 8, 0) 80%);
@@ -163,8 +173,9 @@ h3 { font-size: var(--fs-h3); }
 /* A laptop's short window (a 650 px page): the same words, a size smaller and closer, so the box still fits above the lounger. */
 @media (min-width: 901px) and (min-aspect-ratio: 101/100) and (max-height: 760px) {
   .home-hero-content { top: 68px; }
-  .home-hero h1 { font-size: clamp(28px, 4.4vh, 40px); margin-bottom: var(--s-3); }
+  .home-hero h1 { font-size: clamp(30px, 5.2vh, 44px); margin-bottom: var(--s-3); }
   .home-hero .lead { margin-bottom: var(--s-4); font-size: 15px; line-height: 1.5; }
+  .home-hero .btn { min-height: 48px; }
 }
 /* Phones and any upright window: the same photo on the whole screen, the words on top under a
    veil that darkens from above, the lit lounger below. */
@@ -181,7 +192,9 @@ h3 { font-size: var(--fs-h3); }
   /* --screen-h (js/site.js, iPhone / iPad only): the whole screen, since there the page goes on under the bottom bar. */
   .home-hero-picture::after { background: linear-gradient(180deg, rgba(12, 9, 8, 0.9) 0, rgba(12, 9, 8, 0.78) 40%, rgba(12, 9, 8, 0.3) 58%, rgba(12, 9, 8, 0) 72%); }
   .home-hero-content { padding-top: calc(66px + env(safe-area-inset-top, 0px) + var(--s-6)); padding-bottom: var(--s-6); }
-  .home-hero h1 { font-size: 32px; }
+  .home-hero h1 { font-size: clamp(32px, 9vw, 40px); }
+  .home-hero .lead { font-size: 16px; }
+  .home-hero .btn { min-height: 50px; padding: 0 24px; }
 }
 
 /* From stone to object: three real photographs of one way -- the stone, its
