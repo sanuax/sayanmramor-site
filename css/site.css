@@ -192,9 +192,17 @@ h3 { font-size: var(--fs-h3); }
   /* --screen-h (js/site.js, iPhone / iPad only): the whole screen, since there the page goes on under the bottom bar. */
   .home-hero-picture::after { background: linear-gradient(180deg, rgba(12, 9, 8, 0.9) 0, rgba(12, 9, 8, 0.78) 40%, rgba(12, 9, 8, 0.3) 58%, rgba(12, 9, 8, 0) 72%); }
   .home-hero-content { padding-top: calc(66px + env(safe-area-inset-top, 0px) + var(--s-6)); padding-bottom: var(--s-6); }
-  .home-hero h1 { font-size: clamp(32px, 9vw, 40px); }
-  .home-hero .lead { font-size: 16px; }
+  /* the words in the middle, as on a desktop (2026-12-14, the owner: «на телефоне сделай также по середине текст») */
+  .home-hero-content { text-align: center; }
+  .home-hero h1 { font-size: clamp(28px, 9vw, 40px); margin-left: auto; margin-right: auto; }
+  .home-hero .lead { font-size: 16px; margin-left: auto; margin-right: auto; }
+  .home-hero .home-actions { justify-content: center; }
   .home-hero .btn { min-height: 50px; padding: 0 24px; }
+}
+/* The narrowest phones (320-360 px): both actions still side by side. */
+@media (max-width: 360px) {
+  .home-hero .home-actions { gap: 8px; }
+  .home-hero .btn { padding: 0 16px; font-size: 14px; }
 }
 
 /* From stone to object: three real photographs of one way -- the stone, its
