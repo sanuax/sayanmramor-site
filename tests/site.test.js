@@ -949,6 +949,9 @@ test('the home hero: the headline, one line and two plain actions on a real phot
   // 2026-11-07 (later) the owner's hero.png (1448×1086, «давай эту фотку попробуем»).
   assert.match(imgs[0], /src="\/sayanmramor-site\/assets\/hero\/hammam-1448\.webp" alt="Хаммам[^"]+" width="1448" height="1086" fetchpriority="high" decoding="async"/);
   assert.doesNotMatch(imgs[0], /loading="lazy"/, 'the first picture is not held back');
+  // the same photo in five widths (2026-12-14, the owner: «старое без перерисовки, но чётче»): a phone or a big
+  // screen takes the width it needs; the cover crop on an upright screen needs 4/3 of the height
+  assert.match(imgs[0], /srcset="\/sayanmramor-site\/assets\/hero\/hammam-960\.webp 960w, \/sayanmramor-site\/assets\/hero\/hammam-1448\.webp 1448w, \/sayanmramor-site\/assets\/hero\/hammam-2048\.webp 2048w, \/sayanmramor-site\/assets\/hero\/hammam-2880\.webp 2880w, \/sayanmramor-site\/assets\/hero\/hammam-3840\.webp 3840w" sizes="max\(100vw, 134vh\)"/);
   assert.doesNotMatch(hero, /<source /, 'one photo for every screen');
   [...hero.matchAll(/\/sayanmramor-site\/(assets\/hero\/[^ "]+)/g)].forEach(m => assert.ok(fs.existsSync(path.join(site, m[1])), m[1]));
   assert.doesNotMatch(hero, /home-hero-note|визуализация/, 'a real photo needs no caption');
