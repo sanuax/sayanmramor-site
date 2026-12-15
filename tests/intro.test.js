@@ -17,40 +17,24 @@ test('it plays once, on the way in: not again, not back, not on reload, not to a
     .forEach(change => assert.equal(Intro.shouldPlay(Object.assign({}, first, change)), false, JSON.stringify(change)));
 });
 
-test('the sheen of light crosses the screen from its top-left corner to its bottom-right one', () => {
-  [[1280, 800], [390, 844], [2560, 1300]].forEach(([w, h]) => {
-    assert.equal(Intro.sweepAt(0, 0, w, h), 0);
-    const end = Intro.sweepAt(w, h, w, h);
-    [[w, 0], [0, h], [w / 2, h / 2]].forEach(([x, y]) => assert.ok(Intro.sweepAt(x, y, w, h) > 0 && Intro.sweepAt(x, y, w, h) < end, x + ',' + y));
+test('the name is large, clearly larger than the line of light under it, and fits the screen (the owner, 2026-12-15)', () => {
+  [320, 375, 768, 1024, 1440, 2560].forEach(w => {
+    const s = Intro.sizes(w);
+    assert.ok(s.nameW <= w * 0.86, w + ': fits');
+    assert.ok(s.lineW < s.nameW * 0.6, w + ': the line shorter than the name');
+    assert.ok(s.fontSize >= 24 && s.fontSize >= Intro.sizes(w).nameW / 12, w + ': a large name, not a small wordmark');
   });
-});
-
-test('the name draws together around its middle: the letters come from outside in, the farther the more', () => {
   const lay = Intro.layout();
   assert.equal(lay.letters.map(l => l.ch).join(''), Intro.NAME);
   lay.letters.slice(1).forEach((l, i) => assert.ok(l.x > lay.letters[i].x));
-  const spread = lay.letters.map(l => Intro.spreadOf(l, lay.units));
-  spread.slice(1).forEach((v, i) => assert.ok(v > spread[i]));
-  assert.ok(spread[0] < 0 && spread[spread.length - 1] > 0);
-  assert.ok(Math.abs(spread[0] + spread[spread.length - 1]) < lay.units * 0.01, 'about as far on both sides');
-  assert.ok(Math.max(...spread.map(Math.abs)) < lay.units * 0.05, 'a quiet move, not a fly-in');
 });
 
-test('one thing after another: the name, the hairline, the quiet line; the words go before the slab, and it is all over in time', () => {
+test('one thing after another: the name, the line of light, the quiet line; all of it over in time', () => {
   const T = Intro.TIMELINE;
-  assert.ok(T.name < T.rule && T.rule < T.quiet && T.quiet < T.quietLate && T.quietLate < T.hold);
+  assert.ok(T.name < T.line && T.line < T.quiet && T.quiet < T.quietLate && T.quietLate < T.hold);
   assert.ok(T.name + T.nameMs <= T.hold && T.quiet + T.quietMs <= T.hold, 'all settled before the words go');
   assert.ok(T.hold <= T.cap && T.cap + T.out + T.fade < Intro.MAX_MS);
   assert.ok(T.cap + T.out + T.fade <= 5000, 'a first look, not a film');
-});
-
-test('the noise of the stone is the same every time and seamless at its repeat', () => {
-  const a = Intro.noiseData(), b = Intro.noiseData();
-  assert.equal(a.N, 512);
-  assert.deepEqual(a.data.slice(0, 4096), b.data.slice(0, 4096));
-  const v = (x, y) => a.data[(y * a.N + x) * 4] * 256 + a.data[(y * a.N + x) * 4 + 1];
-  // the last texel of a row runs on into the first one as smoothly as any two neighbours
-  for (let y = 0; y < a.N; y += 37) assert.ok(Math.abs(v(a.N - 1, y) - v(0, y)) < 65535 * 0.05, 'row ' + y);
 });
 
 test('every letter of the name has its outline, so no font has to load; one contour per letter, holes aside', () => {
