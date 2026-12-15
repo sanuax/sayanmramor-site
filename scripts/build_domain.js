@@ -16,6 +16,16 @@ const ORIGIN = 'https://sayanmramor.ru';
 // Bump when the rewriting below changes: own CSS/JS are cached for a year by ?v=<hash>,
 // and the hash is of the source, so a build-only change needs a new tail.
 const BUILD_TAIL = 'd1';
+// Yandex Metrika: the counter's number (metrika.yandex.ru, the owner's company account).
+// Only the domain build counts visits: the sources, local runs and the GitHub Pages copy stay
+// without it. Empty: no counter. js/offer-form.js reads window.SAYAN_METRIKA for the goal «lead».
+const METRIKA_ID = '115115685';
+function metrikaTag(id) {
+  return '<script>window.SAYAN_METRIKA=' + id + ';(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};' +
+    'm[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}' +
+    "k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');" +
+    "ym(" + id + ",'init',{ssr:true,webvisor:true,clickmap:true,accurateTrackBounce:true,trackLinks:true});</script>";
+}
 
 const SITE_SKIP = new Set(['.gitignore', '.claude', '.superpowers', '.impeccable', '.worktrees', 'node_modules',
   'docs', 'scripts', 'tests', 'server', 'deploy', 'dist-domain', 'package.json', 'package-lock.json']);
@@ -86,6 +96,10 @@ function fixHead(html, url, file) {
     if (at < 0) throw new Error('no <link rel="icon"> to put canonical before: ' + file);
     const eol = html.includes('\r\n') ? '\r\n' : '\n';
     html = html.slice(0, at) + '<link rel="canonical" href="' + url + '">' + eol + html.slice(at);
+  }
+  if (METRIKA_ID && !html.includes('mc.yandex.ru/metrika') && html.includes('</head>')) {
+    const eol = html.includes('\r\n') ? '\r\n' : '\n';
+    html = html.replace('</head>', metrikaTag(METRIKA_ID) + eol + '</head>');
   }
   return html;
 }

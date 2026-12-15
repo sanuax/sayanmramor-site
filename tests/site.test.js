@@ -766,11 +766,13 @@ test('the privacy policy page: the old site text, from «Город Москва
   assert.ok(html.includes('<h2>9. Заключительные положения</h2>'));
   assert.ok(html.includes('<p>Дата размещения: 17.01.2022</p>'));
   const article = html.slice(html.indexOf('<article'), html.indexOf('</article>'));
-  assert.ok(html.includes('<p>Редакция от 07.12.2026</p>'));
+  assert.ok(html.includes('<p>Редакция от 15.12.2026</p>'));
   // 8.6 (2026-11-16, the owner): AR uses the camera inside the browser or the system, the site never gets it
   assert.ok(html.includes('<p>8.6. Режим дополненной реальности (AR)'));
   // 3.5 the files and the room photo, 8.7 the room photo (2026-12-07)
-  assert.equal((article.match(/<(p|h2)>/g) || []).length, 61);
+  // 8.8 (2026-12-07): Yandex Metrika with its session replay; the request's fields stay out of the recording
+  assert.ok(html.includes('<p>8.8. Сайт использует сервис веб-аналитики «Яндекс Метрика»'));
+  assert.equal((article.match(/<(p|h2)>/g) || []).length, 62);
 });
 
 test('the offer form lists every direction of the site, the three new ones included', () => {
@@ -2219,4 +2221,27 @@ test('the menu button: «пружина» (the owner\'s pick, 2026-12-10) -- the
   assert.match(css, /\.nav-toggle-icon::before, \.nav-toggle-icon::after \{[^}]*transition: transform 0\.42s cubic-bezier\(0\.34, 1\.32, 0\.64, 1\);/, 'one motion, a slight spring');
   assert.match(css, /\.nav-toggle-icon \{[^}]*box-sizing: content-box; padding: 0; background: currentColor; background-clip: content-box;[^}]*transition: width 0\.18s cubic-bezier\([^)]*\), padding 0\.18s/, 'a plain colour, so it fades with the glass\'s tone');
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^]*\.nav-toggle-icon, \.nav-toggle-icon::before, \.nav-toggle-icon::after \{ transition: none; \}/);
+
+});
+
+test('Yandex Metrika (2026-12-07): the domain build adds the counter to every page; a sent request is the goal «lead»; typed fields stay out of the session replay', () => {
+  const OfferForm = require('../js/offer-form.js');
+  const calls = [];
+  OfferForm.countLead({ ym: (...a) => calls.push(a), SAYAN_METRIKA: 12345678 });
+  assert.deepEqual(calls, [[12345678, 'reachGoal', 'lead']]);
+  // locally and on GitHub Pages there is no counter: nothing happens, nothing breaks
+  assert.doesNotThrow(() => OfferForm.countLead({}));
+  assert.doesNotThrow(() => OfferForm.countLead({ ym: () => { throw new Error('blocked'); }, SAYAN_METRIKA: 1 }));
+  const marked = [];
+  const fake = { querySelectorAll: sel => { assert.match(sel, /input:not\(\[type=file\]\):not\(\[type=checkbox\]\), textarea/); return [{ classList: { add: c => marked.push(c) } }]; } };
+  OfferForm.keepTypingPrivate(fake);
+  assert.deepEqual(marked, ['ym-disable-keys']);
+  const src = fs.readFileSync(path.join(site, 'js', 'offer-form.js'), 'utf8');
+  assert.equal((src.match(/keepTypingPrivate\(form\);\n\s+container\.replaceChildren\(form\);/g) || []).length, 2, 'both forms');
+  assert.match(src, /if \(!ok\) \{ status\.textContent = SEND_FAILED; return; \}\s+forgetFiles\(Handoff\);\s+countLead\(win\);/, 'only a request that really left');
+  const build = fs.readFileSync(path.join(site, 'scripts', 'build_domain.js'), 'utf8');
+  assert.match(build, /^const METRIKA_ID = '\d*';$/m);
+  assert.match(build, /window\.SAYAN_METRIKA=/);
+  assert.match(build, /webvisor:true/);
+  assert.match(build, /https:\/\/mc\.yandex\.ru\/metrika\/tag\.js/);
 });

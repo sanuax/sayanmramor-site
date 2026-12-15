@@ -86,6 +86,18 @@
     ]);
   }
 
+  // Yandex Metrika's session replay (Вебвизор, added on the domain build by scripts/build_domain.js)
+  // must not record what people type: their name, phone and e-mail stay stars in the recording.
+  function keepTypingPrivate(form) {
+    form.querySelectorAll('input:not([type=file]):not([type=checkbox]), textarea').forEach(i => i.classList.add('ym-disable-keys'));
+  }
+
+  // A request that really left counts as the goal «lead» in Yandex Metrika (the counter's number
+  // is window.SAYAN_METRIKA, set only on the domain build; locally and on GitHub Pages nothing happens).
+  function countLead(win) {
+    try { if (typeof win.ym === 'function' && win.SAYAN_METRIKA) win.ym(win.SAYAN_METRIKA, 'reachGoal', 'lead'); } catch (e) { /* the counter is optional */ }
+  }
+
   function mount(container) {
     const doc = container.ownerDocument;
     const n = ++formCount;
@@ -155,6 +167,7 @@
       status.textContent = NOT_SENT;
     });
 
+    keepTypingPrivate(form);
     container.replaceChildren(form);
     enhanceBand(container, form, n);
     return form;
@@ -828,6 +841,7 @@
         submit.firstChild.textContent = label;
         if (!ok) { status.textContent = SEND_FAILED; return; }
         forgetFiles(Handoff);
+        countLead(win);
         summary.textContent = summaryLine(state);
         // only a request sent just now plays the «отправлено» moment, not one restored after a reload
         done.classList.add('is-fresh');
@@ -879,6 +893,7 @@
       if (win.history && win.history.replaceState) win.history.replaceState(null, '', page + '#offer');
     }
     render();
+    keepTypingPrivate(form);
     container.replaceChildren(form);
     // Coming back with a piece: the question, not the block's top. The page above it settles afterwards
     // (fonts, pictures; Safari has no scroll anchoring to hold a place), so the scroll is repeated until
@@ -904,7 +919,7 @@
   if (typeof document !== 'undefined') mountAll(document);
 
   return {
-    DIRECTIONS, FIELDS, NOT_SENT, STEPS, FORK, KATALOG_STEP, PIECE_HINTS, PASSPORT, DONE_NOTE, BOOKING, phoneOk, emailOk, contactProblem, LEAD_URL, SEND_FAILED, pieceText, leadFields, sendLead, forgetFiles, afterDirection, countLabel, betweenChip, startStep, chooseDirection,
+    DIRECTIONS, FIELDS, NOT_SENT, STEPS, FORK, KATALOG_STEP, PIECE_HINTS, PASSPORT, DONE_NOTE, BOOKING, phoneOk, emailOk, contactProblem, LEAD_URL, SEND_FAILED, pieceText, leadFields, sendLead, forgetFiles, countLead, keepTypingPrivate, afterDirection, countLabel, betweenChip, startStep, chooseDirection,
     pieceCard, summaryLine, scrollToQuestion,
     mount, mountSteps, mountAll, enhanceBand,
   };
