@@ -94,7 +94,9 @@ h3 { font-size: var(--fs-h3); }
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; padding: 0;
 }
 
-/* Skip link: off screen until a keyboard user tabs to it. */
+/* Skip link: unseen until a keyboard user tabs to it. Moved above the top edge alone is not enough:
+   an iPhone pulling the page down shows what lies above it (the owner, 2026-12-16), so at rest it is
+   also clipped to nothing and transparent. */
 .skip-link {
   position: absolute; left: var(--s-4); top: var(--s-2); z-index: 30;
   padding: var(--s-2) var(--s-4); border-radius: var(--radius-s);
@@ -102,6 +104,7 @@ h3 { font-size: var(--fs-h3); }
   transform: translateY(calc(-100% - var(--s-4)));
 }
 .skip-link:focus { transform: none; }
+.skip-link:not(:focus) { clip-path: inset(50%); opacity: 0; pointer-events: none; }
 
 /* ---- Home (static) -----------------------------------------------------------
    The home page in the site's own system -- the header, type, buttons and

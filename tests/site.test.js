@@ -704,6 +704,13 @@ test('palette «basalt and serpentine»: limestone, warm stone, basalt, deep gre
   assert.match(sr, /\.sr-marker\.is-selected \.sr-marker-dot \{ background: var\(--accent\); box-shadow: 0 0 0 5px rgba\(42, 84, 70, 0\.45\)/);
   assert.match(sr, /--sr-panel-solid: #1e1a16;/);
 });
+test('the skip link is invisible until a key reaches it: not just above the top edge, where an iPhone pulled down shows it (the owner, 2026-12-16)', () => {
+  const css = fs.readFileSync(path.join(site, 'css/site.css'), 'utf8');
+  const rest = css.match(/\.skip-link:not\(:focus\)\s*\{([^}]*)\}/);
+  assert.ok(rest, 'a rule for the skip link at rest');
+  assert.match(rest[1], /clip-path:\s*inset\(50%\)/);
+  assert.match(rest[1], /opacity:\s*0/);
+});
 test('every page: a skip link to <main id="main">; the active menu item is aria-current', () => {
   pages.filter(p => p !== 'showroom.html').forEach(page => {
     const html = fs.readFileSync(path.join(site, page), 'utf8');
