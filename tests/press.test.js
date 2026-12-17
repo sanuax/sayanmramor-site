@@ -11,14 +11,14 @@ const Press = require('../js/press.js');
 const site = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(site, p), 'utf8');
 
-test('pressed, a button grows by about 10 px on each side, never past 1.14, so it shows round the finger', () => {
-  assert.equal(Press.growFor(140), (140 + 20) / 140 > 1.14 ? 1.14 : (140 + 20) / 140);
-  assert.equal(Press.growFor(100), 1.14);
-  assert.ok(Math.abs(Press.growFor(343) * 343 - 343 - 20) < 0.5, 'a phone-wide button: 10 px a side, not a seventh');
+test('pressed, a button grows by about 8 px on each side, never past 1.1, so it shows round the finger (calmer after the owner\'s try, 2026-12-17)', () => {
+  assert.ok(Math.abs(Press.growFor(200) - 216 / 200) < 1e-9);
+  assert.equal(Press.growFor(100), 1.1);
+  assert.ok(Math.abs(Press.growFor(343) * 343 - 343 - 16) < 0.5, 'a phone-wide button: 8 px a side, not a tenth');
   assert.equal(Press.growFor(0), 1);
 });
 
-test('the spring settles on its target, and on the way it overshoots a little: alive, not a jump', () => {
+test('the spring is soft: it takes a good part of a second, overshoots a little and settles, never a quick wobble', () => {
   let s = { x: 1, v: 0 };
   let peak = 1;
   for (let t = 0; t < 1500; t += 16) {
@@ -26,7 +26,16 @@ test('the spring settles on its target, and on the way it overshoots a little: a
     peak = Math.max(peak, s.x);
   }
   assert.ok(Math.abs(s.x - 1.1) < 0.001, 'settled');
-  assert.ok(peak > 1.1 && peak < 1.13, 'a small overshoot: ' + peak);
+  assert.ok(peak > 1.103 && peak < 1.115, 'a small overshoot: ' + peak);
+  // it is not there at once: after 60 ms it has gone less than half of the way (the first try was a
+  // spring 16 times too fast, read per millisecond from a video that meant per frame)
+  let q = { x: 0, v: 0 };
+  for (let t = 0; t < 60; t += 16) q = Press.springStep(q, 1, 16);
+  assert.ok(q.x < 0.5, 'gentle start: ' + q.x);
+  // one swing over and back, not a trembling: it crosses its target at most twice
+  let r = { x: 0, v: 0 }, crossings = 0, side = -1;
+  for (let t = 0; t < 2000; t += 16) { r = Press.springStep(r, 1, 16); const now = Math.abs(r.x - 1) > 0.005 ? Math.sign(r.x - 1) : 0; if (now && now !== side) { crossings++; side = now; } }
+  assert.ok(crossings <= 2, 'swings past half a percent: ' + crossings);
   // the frame rate does not change where it goes
   let a = { x: 0, v: 0 }, b = { x: 0, v: 0 };
   for (let t = 0; t < 400; t += 8) a = Press.springStep(a, 1, 8);
@@ -42,6 +51,16 @@ test('dragged, the button leans after the hand: at most 8 px, softly, longer alo
   assert.ok(far.long > 1 && far.long < 1.08);
   assert.ok(Press.pull(-400, 0).x >= -8 && Press.pull(-400, 0).x < 0);
   assert.ok(Math.abs(Press.pull(0, 400).y) <= 8);
+});
+
+test('a link held and pulled is not taken by the browser: no native drag, no iPhone link preview, sideways pulls stay with the button', () => {
+  const js = read('js/press.js');
+  assert.match(js, /setAttribute\('draggable', 'false'\)/);
+  assert.match(js, /addEventListener\('dragstart', e => e\.preventDefault\(\)\)/);
+  assert.match(js, /setPointerCapture/);
+  const css = read('css/site.css');
+  const rule = css.match(/\.btn\[data-press\] \{([^}]*)\}/)[1];
+  ['-webkit-user-drag: none', 'user-select: none', '-webkit-touch-callout: none', 'touch-action: pan-y'].forEach(r => assert.ok(rule.includes(r), r));
 });
 
 test('the four buttons wear it: the first screen and the map; the page loads js/press.js; the light line and the round shape are in the styles', () => {

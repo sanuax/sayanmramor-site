@@ -19,12 +19,15 @@
 })(typeof window !== 'undefined' ? window : globalThis, function () {
 
   const SELECTOR = '.home-hero .home-actions .btn, .contacts-actions .btn';
-  const GROW_PX = 10;          // on each side
-  const GROW_MAX = 1.14;
+  const GROW_PX = 8;           // on each side (the video's 10 felt too much in the hand)
+  const GROW_MAX = 1.1;
   const LEAN = 8;              // px at most, after the hand
   const LEAN_SOFT = 90;        // px of drag for most of the lean
   const STRETCH = 0.05;        // how much longer along a sideways pull
-  const K = 0.005, D = 0.06;   // the spring, per ms: stiffness and damping
+  // The spring, per second: soft (12 rad/s) and well damped (0.7): one small swing past and home.
+  // The video's numbers were per frame; read per ms the first try was 16 times too quick, a tremble.
+  const OMEGA = 12, ZETA = 0.7;
+  const K = OMEGA * OMEGA, D = 2 * ZETA * OMEGA;
 
   function growFor(width) {
     if (!(width > 0)) return 1;
@@ -35,9 +38,9 @@
   // change the path.
   function springStep(state, to, dt) {
     let x = state.x, v = state.v;
-    for (let i = 0; i < Math.round(dt); i++) {
-      v += (to - x) * K - v * D;
-      x += v;
+    for (let i = 0; i < Math.round(dt); i++) {   // v per second, steps of 1 ms
+      v += ((to - x) * K - v * D) * 0.001;
+      x += v * 0.001;
     }
     return { x, v };
   }
@@ -50,6 +53,9 @@
 
   function attach(button, win) {
     button.setAttribute('data-press', '');
+    // a held link is not the browser's to drag away: the hand stays with the button
+    button.setAttribute('draggable', 'false');
+    button.addEventListener('dragstart', e => e.preventDefault());
     const s = { grow: { x: 1, v: 0 }, long: { x: 1, v: 0 }, tx: { x: 0, v: 0 }, ty: { x: 0, v: 0 } };
     const to = { grow: 1, long: 1, tx: 0, ty: 0 };
     let frame = 0, last = 0, start = null, box = null;
@@ -82,7 +88,8 @@
       box = { left: button.getBoundingClientRect().left - s.tx.x, top: button.getBoundingClientRect().top - s.ty.x };
       box.left += (button.getBoundingClientRect().width - button.offsetWidth) / 2;
       box.top += (button.getBoundingClientRect().height - button.offsetHeight) / 2;
-      start = { x: e.clientX, y: e.clientY };
+      start = { x: e.clientX, y: e.clientY, far: false };
+      try { button.setPointerCapture(e.pointerId); } catch (err) { /* the press still works without */ }
       light(e);
       button.setAttribute('data-pressed', '');
       to.grow = growFor(button.offsetWidth);
@@ -91,19 +98,25 @@
     button.addEventListener('pointermove', (e) => {
       if (!start) return;
       light(e);
-      const p = pull(e.clientX - start.x, e.clientY - start.y);
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (Math.hypot(dx, dy) > 60) start.far = true;
+      const p = pull(dx, dy);
       to.tx = p.x; to.ty = p.y; to.long = p.long;
       run();
     });
-    const release = () => {
+    // pulled well away and let go: that was play, not a choice; the link stays where it is
+    let played = false;
+    button.addEventListener('click', e => { if (played) { e.preventDefault(); played = false; } }, true);
+    const release = (e) => {
       if (!start) return;
+      played = !!(e && e.type === 'pointerup' && start.far);
       start = null;
       button.removeAttribute('data-pressed');
       to.grow = 1; to.long = 1; to.tx = 0; to.ty = 0;
       run();
     };
-    ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(type => button.addEventListener(type, release));
-    win.addEventListener('blur', release);
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => button.addEventListener(type, release));
+    win.addEventListener('blur', () => release());
   }
 
   function start(doc, win) {

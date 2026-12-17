@@ -678,7 +678,10 @@ h3 { font-size: var(--fs-h3); }
 /* The press «как у Apple» on the buttons js/press.js takes (first screen, map): it grows round the
    finger on a spring, a soft light lies under the finger, it leans after the hand. The light sits
    between the button's own fill and its words. */
-.btn[data-press] { position: relative; isolation: isolate; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.btn[data-press] {
+  position: relative; isolation: isolate; overflow: hidden; -webkit-tap-highlight-color: transparent;
+  -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y;
+}
 .btn[data-press]:active { transform: none; }
 .btn[data-press][data-pressed] { z-index: 1; }
 .btn[data-press]::after {
