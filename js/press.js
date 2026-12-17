@@ -1,6 +1,6 @@
 // js/press.js
 //
-// The press of the buttons of the first screen and of the map, «как у Apple» (the owner, 2026-12-17,
+// The press of the buttons of the first screen, of the map and of the header (on every page), «как у Apple» (the owner, 2026-12-17,
 // from a video of five small things). The shape is in css/site.css: round, letters a little tighter,
 // a thin light line on top. Here the touch:
 //  - pressed, the button grows, by about 10 px on each side, so it shows round the finger instead of
@@ -18,7 +18,7 @@
   }
 })(typeof window !== 'undefined' ? window : globalThis, function () {
 
-  const SELECTOR = '.home-hero .home-actions .btn, .contacts-actions .btn';
+  const SELECTOR = '.home-hero .home-actions .btn, .contacts-actions .btn, .site-header-actions .btn';
   const GROW_PX = 8;           // on each side (the video's 10 felt too much in the hand)
   const GROW_MAX = 1.1;
   const LEAN = 8;              // px at most, after the hand

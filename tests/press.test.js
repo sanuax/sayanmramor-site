@@ -66,7 +66,12 @@ test('a link held and pulled is not taken by the browser: no native drag, no iPh
 test('the four buttons wear it: the first screen and the map; the page loads js/press.js; the light line and the round shape are in the styles', () => {
   const html = read('index.html');
   assert.match(html, /<script src="\/sayanmramor-site\/js\/press\.js\?v=[0-9a-f]+" defer><\/script>/);
-  assert.match(read('js/press.js'), /\.home-hero \.home-actions \.btn, \.contacts-actions \.btn/);
+  assert.match(read('js/press.js'), /\.home-hero \.home-actions \.btn, \.contacts-actions \.btn, \.site-header-actions \.btn/);
+  // the header's «Заказать» / «Создать изделие» too (the owner, 2026-12-17: «вот эти тоже сделай»), so every page with the header loads it
+  const pages = fs.readdirSync(site).filter(f => f.endsWith('.html')).concat(fs.readdirSync(path.join(site, 'categories')).map(f => 'categories/' + f));
+  // the showroom has its own styles, without css/site.css: its header stays as it was
+  pages.filter(p => p !== 'showroom.html' && read(p).includes('js/header.js')).forEach(p =>
+    assert.match(read(p), /<script src="\/sayanmramor-site\/js\/press\.js\?v=[0-9a-f]+" defer><\/script>/, p));
   const css = read('css/site.css');
   assert.match(css, /\.contacts-actions \.btn \{[^}]*border-radius: 999px/);
   assert.match(css, /\.btn\[data-press\]::after \{[^}]*radial-gradient\(circle at var\(--px, 50%\) var\(--py, 50%\)/);
