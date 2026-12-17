@@ -144,7 +144,7 @@ h3 { font-size: var(--fs-h3); }
 .home-hero h1 { max-width: 520px; font-size: clamp(38px, 3.8vw, 58px); font-weight: 500; line-height: 1.02; letter-spacing: -0.035em; margin-bottom: var(--s-5); text-wrap: balance; color: var(--on-dark); }
 .home-hero .lead { max-width: 440px; margin-bottom: var(--s-6); font-size: 17px; line-height: 1.55; color: var(--on-dark); text-wrap: pretty; }   /* full light, not the muted grey, on the veil */
 .home-hero .home-actions { gap: 12px; }
-.home-hero .btn { min-height: 52px; padding: 0 30px; border-radius: 999px; font-size: 15px; font-weight: 600; letter-spacing: 0.005em; }
+.home-hero .btn { min-height: 52px; padding: 0 30px; border-radius: 999px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .home-hero .btn-primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 28px -12px rgba(0, 0, 0, 0.7); }
 .home-hero .btn-secondary {
   color: var(--on-dark); border-color: rgba(233, 231, 225, 0.24); background: rgba(233, 231, 225, 0.08);
@@ -672,6 +672,22 @@ h3 { font-size: var(--fs-h3); }
 .contacts-phone { justify-self: start; font-size: var(--fs-h3); font-weight: 600; text-decoration: none; }
 @media (hover: hover) { .contacts-phone:hover { color: var(--accent); } }
 .contacts-actions { display: grid; gap: var(--s-3); margin-top: var(--s-3); padding-top: var(--s-5); border-top: 1px solid var(--line-strong); }
+.contacts-actions .btn { border-radius: 999px; letter-spacing: -0.01em; }
+.contacts-actions .btn-primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+
+/* The press «как у Apple» on the buttons js/press.js takes (first screen, map): it grows round the
+   finger on a spring, a soft light lies under the finger, it leans after the hand. The light sits
+   between the button's own fill and its words. */
+.btn[data-press] { position: relative; isolation: isolate; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.btn[data-press]:active { transform: none; }
+.btn[data-press][data-pressed] { z-index: 1; }
+.btn[data-press]::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgb(255 255 255 / 0.25), transparent 150px);
+  opacity: 0; transition: opacity 0.35s var(--ease);
+}
+.contacts-actions .btn-secondary[data-press]::after { background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgb(42 84 70 / 0.14), transparent 150px); }
+.btn[data-press][data-pressed]::after { opacity: 1; transition-duration: 0.08s; }
 .contacts-note { font-size: var(--fs-meta); color: var(--muted); }
 
 .contacts-map-frame {

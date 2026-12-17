@@ -655,8 +655,12 @@ test('«Где мы находимся»: one limestone plane, no cards -- the a
   assert.match(rule('.contacts-map canvas, .contacts-map [class*="scheme-layer"]'), /filter: grayscale\(1\) sepia\(0\.3\)/);
   assert.match(rule('.map-pin'), /color: var\(--accent\);/, 'the verde pin');
   // The section's own planes: no rounded corners (the map's popup and hint are the map's, not cards).
-  const block = css.slice(css.indexOf('\n.home-contacts {'), css.indexOf('\n.map-pin {'));
-  assert.doesNotMatch(block, /border-radius: (?!0)/, 'no rounded corners');
+  // Its two buttons are round since 2026-12-17 (the owner: the press «как у Apple»), and the light of
+  // the press takes their shape.
+  const block = css.slice(css.indexOf('\n.home-contacts {'), css.indexOf('\n.map-pin {'))
+    .split('\n').filter(l => !/^\.contacts-actions \.btn \{|^\.btn\[data-press\]|^  content: "";/.test(l)).join('\n');
+  assert.doesNotMatch(block, /border-radius: (?!0|inherit)/, 'no rounded corners');
+  assert.match(rule('.contacts-actions .btn'), /border-radius: 999px;/, 'the buttons round');
 });
 
 test('the «Изделия» panel (2026-10-20, the owner: «переноси на сайт»): every direction at once, the row under the pointer a faint fill, the group\'s photograph beside it; verde only for hover / the current page', () => {
@@ -869,7 +873,7 @@ test('the home page is static: header, hero, from stone to object, what can be o
   assert.deepEqual(order, ['home-hero', 'wrap home-s2o', 'wrap home-products', 'home-showroom', 'wrap home-about', 'wrap home-trust', 'offer-band offer-talk', 'wrap home-contacts']);
   assert.match(html, /<main class="home" id="main">/);
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1].replace('/sayanmramor-site/', '').replace(/\?v=[0-9a-f]{8}$/, ''));
-  assert.deepEqual(scripts, ['js/intro.js', 'js/header.js', 'js/consent.js', 'js/contacts-map.js', 'js/picks.js', 'js/offer-handoff.js', 'js/phone-field.js', 'js/jpeg-clean.js', 'js/offer-form.js', 'js/site.js']);
+  assert.deepEqual(scripts, ['js/intro.js', 'js/header.js', 'js/consent.js', 'js/contacts-map.js', 'js/picks.js', 'js/offer-handoff.js', 'js/phone-field.js', 'js/jpeg-clean.js', 'js/offer-form.js', 'js/site.js', 'js/press.js']);
   assert.doesNotMatch(html, /data-(hero|wall|portal|mast|dock)\b|class="mast|home-main|night-hero|wall-slab|offer-drawing|portal-veil/);
   // The redesign's modules were removed in the clean-up (2026-10-14): no page loaded them.
   ['masthead.js', 'home-hero.js', 'home-wall.js', 'home-portal.js', 'home-request.js'].forEach(f =>
