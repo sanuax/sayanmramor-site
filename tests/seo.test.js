@@ -81,3 +81,20 @@ test('a section page asks for its first gallery photo in the head, the very one 
     assert.deepEqual(lines, ['<link rel="preload" as="image" href="' + first.thumb + '" imagesrcset="' + s.srcset + '" imagesizes="' + s.sizes + '" fetchpriority="high" data-first-photo>'], p);
   });
 });
+
+test('every section page has its own text: what matters, what to give for the price, how the order goes, questions (2026-12-21)', () => {
+  categories.forEach(p => {
+    const h = read(p);
+    const m = h.match(/<section class="section-text"[^>]*>([\s\S]*?)<\/section>/);
+    assert.ok(m, p + ': no text block');
+    const block = m[1];
+    const words = block.replace(/<[^>]+>/g, ' ').match(/[\p{L}\p{N}]+/gu).length;
+    assert.ok(words >= 200 && words <= 520, p + ': ' + words + ' words');
+    assert.equal((block.match(/<h2[ >]/g) || []).length, 4, p);
+    assert.match(block, /<h2[^>]*>Как проходит заказ<\/h2>[\s\S]*<ol>/, p);
+    assert.match(block, /<h2[^>]*>Частые вопросы<\/h2>[\s\S]*<h3>/, p);
+    assert.doesNotMatch(block, /—|проверьте/i, p);
+    assert.ok(h.indexOf('<section class="section-text"') < h.indexOf('<section class="offer-band'), p + ': the text stands before the request form');
+    assert.ok(h.indexOf('<section class="section-text"') > h.indexOf('<h1'), p);
+  });
+});
