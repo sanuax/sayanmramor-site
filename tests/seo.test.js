@@ -1,0 +1,67 @@
+// tests/seo.test.js
+// What a search result shows for each page, and what a search engine reads about the company
+// (2026-12-20, checked with the claude-seo and web-quality-skills sets). Facts only, all of them
+// already on the site: the address, the map point, «с 2014 года», Москва и Московская область.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const site = path.join(__dirname, '..');
+const read = p => fs.readFileSync(path.join(site, p), 'utf8');
+const categories = fs.readdirSync(path.join(site, 'categories')).map(f => 'categories/' + f);
+const pages = ['index.html', 'kamen.html', 'katalog.html', 'showroom.html', 'privacy.html', 'soglasie.html'].concat(categories);
+const meta = (html, re) => (html.match(re) || [])[1];
+const title = h => meta(h, /<title>([^<]*)<\/title>/);
+const desc = h => meta(h, /<meta name="description" content="([^"]*)"/);
+const jsonld = h => [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
+
+test('every page: its own title, long enough to say what is there, short enough to be shown whole, the name at the end', () => {
+  const seen = new Set();
+  pages.filter(p => p !== 'privacy.html' && p !== 'soglasie.html').forEach(p => {
+    const t = title(read(p));
+    assert.ok(t.length >= 35 && t.length <= 65, p + ': ' + t.length + ' ' + t);
+    assert.match(t, / - Саянмрамор$/, p);
+    assert.doesNotMatch(t, /—/, p);
+    assert.ok(!seen.has(t), p + ': repeated ' + t);
+    seen.add(t);
+  });
+});
+
+test('the shared link says the same as the search result: og:title and og:description follow the title and the description', () => {
+  pages.filter(p => p !== 'showroom.html').forEach(p => {
+    const h = read(p);
+    const og = meta(h, /<meta property="og:title" content="([^"]*)"/);
+    if (og === undefined) return;
+    assert.equal(og, title(h), p);
+    assert.equal(meta(h, /<meta property="og:description" content="([^"]*)"/), desc(h), p);
+  });
+});
+
+test('every description: between 100 and 170 characters; a category says where we work', () => {
+  pages.forEach(p => {
+    const d = desc(read(p));
+    if (p !== 'privacy.html') assert.ok(d.length >= 100 && d.length <= 170, p + ': ' + d.length);
+  });
+  categories.forEach(p => assert.match(desc(read(p)), /Москв/, p));
+});
+
+test('the company for search engines: where it is on the map, since when, where it works', () => {
+  const [org] = jsonld(read('index.html'));
+  assert.equal(org['@type'], 'LocalBusiness');
+  assert.deepEqual(org.geo, { '@type': 'GeoCoordinates', latitude: 55.959646, longitude: 37.92594 });
+  assert.equal(org.foundingDate, '2014');
+  assert.deepEqual(org.areaServed, ['Москва', 'Московская область']);
+  assert.match(org.hasMap, /^https:\/\/yandex\.ru\/maps\/org\/sayanmramor\/195958427090\/$/);
+});
+
+test('every category says where it sits on the site: Главная, then the direction by its heading', () => {
+  categories.forEach(p => {
+    const h = read(p);
+    const crumbs = jsonld(h).find(o => o['@type'] === 'BreadcrumbList');
+    assert.ok(crumbs, p);
+    const h1 = h.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    assert.deepEqual(crumbs.itemListElement.map(c => c.name), ['Главная', h1], p);
+    assert.equal(crumbs.itemListElement[1].item, 'https://sayanmramor.ru/' + p, p);
+  });
+});
