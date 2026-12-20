@@ -65,3 +65,19 @@ test('every category says where it sits on the site: Главная, then the di
     assert.equal(crumbs.itemListElement[1].item, 'https://sayanmramor.ru/' + p, p);
   });
 });
+
+test('a section page asks for its first gallery photo in the head, the very one the gallery will show (2026-12-20: it waited for the scripts)', () => {
+  const Site = require('../js/site.js');
+  categories.forEach(p => {
+    const h = read(p);
+    const lines = h.match(/<link rel="preload" as="image"[^>]*data-first-photo>/g) || [];
+    const key = (h.match(/loadPortfolio\('(\w+)'/) || [])[1];
+    if (!key) return assert.equal(lines.length, 0, p);
+    const item = JSON.parse(read('data/portfolio.json'))[key][0];
+    const data = read('js/portfolio/' + key + '.js');
+    const first = JSON.parse(data.slice(data.indexOf('] = ') + 4, data.lastIndexOf(';')))[0];
+    assert.equal(first.image, item.image, p + ': the data file is stale');
+    const s = Site.photoSources(first);
+    assert.deepEqual(lines, ['<link rel="preload" as="image" href="' + first.thumb + '" imagesrcset="' + s.srcset + '" imagesizes="' + s.sizes + '" fetchpriority="high" data-first-photo>'], p);
+  });
+});

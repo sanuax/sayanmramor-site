@@ -30,7 +30,25 @@ const modules = () => fs.readdirSync(path.join(site, 'js', 'showroom')).filter(f
 const importMap = () => '<script type="importmap">' + JSON.stringify({
   imports: Object.fromEntries(modules().map(f => ['/sayanmramor-site/' + f, '/sayanmramor-site/' + f + '?v=' + stampOf(f)])),
 }) + '</script>';
-const stamped = html => html.replace(ASSET, (m, head, file) => head + file + '?v=' + stampOf(file) + '"')
+// A section page asks for its first gallery photo in the head (2026-12-20: on a phone it was
+// only asked for after the gallery's scripts had run). The same address, set and sizes the
+// gallery gives its first <img>, so the browser fetches it once.
+const FIRST_PHOTO = /<link rel="preload" as="image"[^>]*data-first-photo>\r?\n/g;
+const firstPhoto = key => {
+  const window = {};
+  require('vm').runInNewContext(fs.readFileSync(path.join(site, 'js', 'portfolio', key + '.js'), 'utf8'), { window });
+  const item = window.SitePortfolio[key][0];
+  const s = require('../js/site.js').photoSources(item);
+  return '<link rel="preload" as="image" href="' + item.thumb + '" imagesrcset="' + s.srcset + '" imagesizes="' + s.sizes + '" fetchpriority="high" data-first-photo>';
+};
+const withFirstPhoto = html => {
+  const key = (html.match(/loadPortfolio\('(\w+)'/) || [])[1];
+  const bare = html.replace(FIRST_PHOTO, '');
+  if (!key) return bare;
+  const eol = html.includes('\r\n') ? '\r\n' : '\n';
+  return bare.replace('</head>', () => firstPhoto(key) + eol + '</head>');   // after the stylesheets: the text still paints first
+};
+const stamped = html => withFirstPhoto(html).replace(ASSET, (m, head, file) => head + file + '?v=' + stampOf(file) + '"')
   .replace(IMPORTMAP, (m, open, close) => open + importMap() + close);
 
 if (require.main === module) {
