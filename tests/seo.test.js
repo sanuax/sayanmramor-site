@@ -98,3 +98,8 @@ test('every section page has its own text: what matters, what to give for the pr
     assert.ok(h.indexOf('<section class="section-text"') > h.indexOf('<h1'), p);
   });
 });
+
+test('the section text is drawn when the reader nears it, so it does not slow the load (2026-12-21: blocked time 560 -> 2000 ms with it drawn at once)', () => {
+  const css = read('css/site.css');
+  assert.match(css, /\.section-text \{ content-visibility: auto; contain-intrinsic-size: auto \d+px; \}/);
+});

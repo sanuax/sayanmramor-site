@@ -2054,3 +2054,8 @@ main .offer-talk .offer-noscript a { color: var(--on-dark); }
   .section-text-intro { font-size: 17px; margin-bottom: var(--s-5); }
   .section-text h2 { margin-top: var(--s-5); }
 }
+/* The text sits below the catalogue, which fills in while the page loads: drawn on arrival it made the
+   browser lay out the text again with every card (2026-12-21, measured: blocked time 560 -> 2000 ms).
+   It is drawn when the reader nears it; the sizes are the measured heights (a phone / wider). */
+.section-text { content-visibility: auto; contain-intrinsic-size: auto 1900px; }
+@media (min-width: 700px) { .section-text { contain-intrinsic-size: auto 1230px; } }
