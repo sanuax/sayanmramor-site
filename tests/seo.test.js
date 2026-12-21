@@ -94,12 +94,12 @@ test('every section page has its own text: what matters, what to give for the pr
     assert.match(block, /<h2[^>]*>Как проходит заказ<\/h2>[\s\S]*<ol>/, p);
     assert.match(block, /<h2[^>]*>Частые вопросы<\/h2>[\s\S]*<h3>/, p);
     assert.doesNotMatch(block, /—|проверьте/i, p);
-    assert.ok(h.indexOf('<section class="section-text"') < h.indexOf('<section class="offer-band'), p + ': the text stands before the request form');
+    const next = ['price-path', 'stone-section', 'offer-band'].map(c => h.indexOf('<section class="' + c)).filter(i => i >= 0);
+    assert.ok(h.indexOf('<section class="section-text"') < Math.min(...next), p + ': the text stands above the stone catalogue (and its price block), before the request form (2026-12-21, the owner)');
     assert.ok(h.indexOf('<section class="section-text"') > h.indexOf('<h1'), p);
   });
 });
 
-test('the section text is drawn when the reader nears it, so it does not slow the load (2026-12-21: blocked time 560 -> 2000 ms with it drawn at once)', () => {
-  const css = read('css/site.css');
-  assert.match(css, /\.section-text \{ content-visibility: auto; contain-intrinsic-size: auto \d+px; \}/);
+test('the section text stays above the stone catalogue and is drawn at once: below it, every card that filled in made the browser lay the text out again (2026-12-21: blocked time 560 -> 2000 ms)', () => {
+  assert.doesNotMatch(read('css/site.css'), /\.section-text[^{]*\{[^}]*content-visibility/);
 });
