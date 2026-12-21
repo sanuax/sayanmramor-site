@@ -516,7 +516,9 @@ const STONE_FAMILY = {
   'onice-crystal-black': 'onice-crystal-black', panda: 'panda', 'white-crystal': 'white-crystal', 'sahara-noir': 'sahara-noir',
 };
 const NOT_STONE = new Set(['graphite', 'poche', 'grout', 'plaster', 'wood', 'wood-dark', 'wood-floor', 'cabinet', 'fabric', 'fabric-light', 'rug', 'shade',
-  'metal', 'metal-dark', 'steel', 'hob-ring', 'glass', 'glass-smoke', 'glass-black', 'ceramic', 'basin', 'mirror', 'lamp', 'decor', 'base']);
+  'metal', 'metal-dark', 'steel', 'hob-ring', 'glass', 'glass-smoke', 'glass-black', 'ceramic', 'basin', 'mirror', 'lamp', 'decor', 'base',
+  // the furniture of 2026-12-21 (furniture.js)
+  'oak', 'walnut', 'boucle', 'boucle-light', 'linen', 'sheet', 'velvet', 'leather', 'clay', 'ink', 'rug-dark', 'concrete', 'earth', 'leaf', 'blade', 'twig', 'flame', 'bronze']);
 const ofObject = id => parts.filter(p => p.object === id);
 
 test('one house, one set of stones: our limestone, Steel Grey, Viscont White, Calacatta Nova, Majestic, and (2026-11-08) Onice Crystal Black, Panda, White Crystal, Sahara Noir', () => {
@@ -708,9 +710,10 @@ test('kitchen: an undermount sink cut into the worktop, a flush hob, real fronts
   const hob = parts.find(p => p.mat === 'glass-black' && p.kind === 'box' && p.max[1] - p.min[1] < 0.01 && p.min[1] === 1.35);
   assert.ok(hob, 'a thin glass-ceramic hob on the stone');
   assert.equal(parts.filter(p => p.kind === 'cyl' && p.mat === 'hob-ring').length, 4, 'four cooking zones');
-  const doors = parts.filter(p => p.group === 'gf-interior' && p.kind === 'box' && ['wood', 'cabinet'].includes(p.mat) && Math.abs((p.max[2] - p.min[2]) - 0.02) < 1e-9);
+  const doors = parts.filter(p => p.group === 'gf-interior' && p.kind === 'box' && ['walnut', 'cabinet'].includes(p.mat) && Math.abs((p.max[2] - p.min[2]) - 0.02) < 1e-9);
   assert.ok(doors.length >= 15, 'separate fronts, not one block');
-  const legs = parts.filter(p => p.kind === 'beam' && p.mat === 'metal-dark' && p.group === 'gf-interior' && p.from[1] < 0.5 && p.to[1] > 1.1 && Math.abs(p.from[2] + 1.35) < 0.3);
+  // Four slim legs from the floor to each seat (2026-12-21: turned bronze, in the stool's own frame).
+  const legs = parts.filter(p => p.kind === 'sweep' && p.mat === 'bronze' && p.piece && Math.abs(p.piece[2] + 1.36) < 0.02 && p.path.length === 2 && p.path[0][1] === 0);
   assert.equal(legs.length, 12, 'three stools on four legs');
   assert.ok(!parts.some(p => p.kind === 'cyl' && p.group === 'gf-interior' && p.base[2] === -1.35), 'no cylinder stools left');
 });
@@ -842,7 +845,9 @@ test('the fireplace replaced the low stone console, and the sofa faces it', () =
   // The sofa: the upholstered base across the room, its middle on the fireplace's axis.
   const fire = ofObject('living-fireplace').map(p => House.partBounds(p));
   const zc = (Math.min(...fire.map(b => b.min[2])) + Math.max(...fire.map(b => b.max[2]))) / 2;
-  const seat = parts.find(p => p.mat === 'fabric' && p.kind === 'rbox' && Math.abs(p.min[0] - 4.28) < 1e-9 && Math.abs(p.min[1] - 0.53) < 1e-9);
+  // It is one long bend (2026-12-21): the widest upholstered sweep of the living room.
+  const seat = parts.filter(p => p.mat === 'boucle' && p.kind === 'sweep' && p.group === 'gf-interior' && p.piece[0] > 1.2 && p.piece[2] > 0)
+    .sort((p, q) => (House.partBounds(q).max[2] - House.partBounds(q).min[2]) - (House.partBounds(p).max[2] - House.partBounds(p).min[2]))[0];
   const b = House.partBounds(seat);
   assert.ok(b.min[0] > Math.max(...fire.map(x => x.max[0])), 'across the room');
   assert.ok(Math.abs((b.min[2] + b.max[2]) / 2 - zc) < 0.15, 'facing the fireplace');
@@ -864,7 +869,8 @@ test('«Утро | Вечер»: two lights to choose from in the showroom\'s he
 test('«Утро» and «Вечер» flow into each other (2026-11-08): everything moves a little every frame, the reflections too -- one studio for both, no step', () => {
   const scene = fs.readFileSync(path.join(__dirname, '..', 'js', 'showroom', 'showroom-scene.js'), 'utf8');
   assert.match(scene, /const LOOK_FADE_MS = \d{3,4};/);
-  assert.match(scene, /envScale: 1,[^]*envScale: ENV_EVENING,/, 'the evening is the same studio, dimmer');
+  const share = name => +scene.match(new RegExp(name + ': \\{\\s*envScale: ([\\d.]+)'))[1];
+  assert.ok(share('evening') < share('morning'), 'the evening is the same studio, dimmer');
   assert.equal((scene.match(/= buildEnvironment\(/g) || []).length, 1, 'one studio is built, not one per look or per step');
   assert.doesNotMatch(scene, /scene\.environment = studio\w*\(/, 'the studio is never swapped');
   assert.match(scene, /prefers-reduced-motion: reduce/, 'a visitor who asks for less motion gets the change at once');
@@ -903,10 +909,104 @@ test('the hall wall is onyx in a four-way bookmatch, the bedroom wall two large 
 
 test('the hall-floor marker stands on the marble, not on the rug (the owner, 2026-11-08)', () => {
   const o = Data.objectById('hall-floor');
-  const rugs = parts.filter(p => p.kind === 'rbox' && p.mat === 'rug' && p.group === 'gf-interior' && p.min[1] < 0.5 && p.max[1] < 0.6);
+  const rugs = parts.filter(p => /^rug/.test(p.mat) && p.group === 'gf-interior').map(p => House.partBounds(p));
   assert.ok(rugs.length >= 1);
   rugs.forEach(r => assert.ok(!(o.anchor[0] > r.min[0] - 0.15 && o.anchor[0] < r.max[0] + 0.15 && o.anchor[2] > r.min[2] - 0.15 && o.anchor[2] < r.max[2] + 0.15), 'the marker is over a rug'));
   // and clear of the furniture standing on the floor
-  parts.filter(p => (p.kind === 'rbox' || p.kind === 'box') && p.group === 'gf-interior' && p.min[1] < 0.6 && p.max[1] > 0.55 && p.min[0] > -7 && p.max[0] < 1)
+  parts.filter(p => p.group === 'gf-interior' && p.kind !== 'joints' && p.kind !== 'cladding').map(p => Object.assign({ mat: p.mat }, House.partBounds(p)))
+    .filter(p => p.min[1] < 0.6 && p.max[1] > 0.55 && p.min[0] > -7 && p.max[0] < 1)
     .forEach(f => assert.ok(!(o.anchor[0] > f.min[0] - 0.1 && o.anchor[0] < f.max[0] + 0.1 && o.anchor[2] > f.min[2] - 0.1 && o.anchor[2] < f.max[2] + 0.1), 'the marker stands under ' + f.mat));
+});
+
+// ---- 2026-12-21: the arrival, the stones tried on, the tour --------------------------
+
+test('a stone tried on a piece: the card offers real stones, the link carries the chosen one, the house\'s own comes back', () => {
+  Data.OBJECTS.forEach(o => {
+    const own = Data.stonesFor(o);
+    assert.equal(own.length, 5, o.id);
+    own.forEach(s => {
+      assert.ok(Data.isStoneId(s.id) && s.name && s.kind, o.id);
+      assert.ok(fs.existsSync(path.join(__dirname, '..', s.image.replace('/sayanmramor-site/', ''))), s.image);
+    });
+  });
+  const open = State.reduce(State.INITIAL, { type: 'selectObject', id: 'living-panno' });
+  assert.equal(State.describe(open).card.stone, null);
+  const tried = State.reduce(open, { type: 'tryStone', objectId: 'living-panno', stoneId: 'blue-roma' });
+  const card = State.describe(tried).card;
+  assert.equal(card.stone.name, 'Blue Roma');
+  assert.deepEqual(card.stones.filter(s => s.selected).map(s => s.id), ['blue-roma']);
+  assert.equal(card.ctaHref, Data.buildConfiguratorUrl('panno', 'blue-roma'));
+  // It stays on the wall while the client walks about, and does not follow them to other pieces.
+  const away = State.reduce(State.reduce(tried, { type: 'goToZone', zone: 'hall' }), { type: 'selectObject', id: 'hall-wall' });
+  assert.equal(away.tried['living-panno'], 'blue-roma');
+  assert.equal(State.describe(away).card.ctaHref, Data.buildConfiguratorUrl('stena'));
+  const back = State.reduce(tried, { type: 'tryStone', objectId: 'living-panno', stoneId: null });
+  assert.deepEqual(back.tried, {});
+  // Not offered for this piece, or no such piece: nothing happens.
+  assert.equal(State.reduce(open, { type: 'tryStone', objectId: 'living-panno', stoneId: 'baltic-brown' }), open);
+  assert.equal(State.reduce(open, { type: 'tryStone', objectId: 'nope', stoneId: 'blue-roma' }), open);
+});
+
+test('pieces of one stone change together: the island with its bar, the worktop with its splashback, the stair with its steps', () => {
+  const s = State.reduce(State.INITIAL, { type: 'tryStone', objectId: 'kitchen-island', stoneId: 'patagonia' });
+  assert.deepEqual(s.tried, { 'kitchen-island': 'patagonia', 'kitchen-bar': 'patagonia' });
+  assert.deepEqual(State.reduce(s, { type: 'tryStone', objectId: 'kitchen-bar', stoneId: null }).tried, {});
+  Data.OBJECTS.filter(o => o.suite).forEach(o => Data.OBJECTS.filter(q => q.suite === o.suite).forEach(q =>
+    assert.deepEqual(Data.stonesFor(q).map(x => x.id), Data.stonesFor(o).map(x => x.id), o.suite)));
+});
+
+test('the house comes together: every group has its number in the shader and its turn in the arrival', () => {
+  const motion = fs.readFileSync(path.join(__dirname, '..', 'js', 'showroom', 'showroom-motion.js'), 'utf8');
+  const groups = [...new Set(parts.map(p => p.group))];
+  assert.ok(groups.length <= +motion.match(/MAX_GROUPS = (\d+)/)[1]);
+  const arrive = motion.slice(motion.indexOf('const ARRIVE'), motion.indexOf('const LAST'));
+  groups.forEach(g => assert.match(arrive, new RegExp("['\\s{]" + g + "'?: [\\d.]+"), g));
+});
+
+test('showroom.html: the tour button, the stones in the card', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'showroom.html'), 'utf8');
+  assert.match(html, /<button type="button" class="sr-tour" id="srTour">/);
+  assert.match(html, /id="srTryTitle">Примерьте камень</);
+});
+
+// ---- 2026-12-21: the house and its furniture modelled anew ------------------------------
+
+const Furniture = require('../js/showroom/furniture.js');
+
+test('the furniture: soft forms of real materials, every piece whole, on its floor and inside its room', () => {
+  const soft = parts.filter(p => ['form', 'sweep', 'pillow', 'cover', 'drape', 'flute', 'leaves', 'blades'].includes(p.kind));
+  assert.ok(soft.length > 300, 'soft forms, not boxes');
+  parts.forEach(p => {
+    if (p.kind === 'joints') return;
+    const b = House.partBounds(p);
+    assert.ok(b && b.min.concat(b.max).every(Number.isFinite) && b.min.every((v, i) => v <= b.max[i]), p.kind + ' ' + p.mat);
+  });
+  // A piece never sinks through the floor it stands on, nor through the ceiling over it.
+  soft.concat(parts.filter(p => p.piece)).forEach(p => {
+    const b = House.partBounds(p);
+    if (p.group === 'gf-interior') assert.ok(b.min[1] > 0.44 && b.max[1] < House.LEVELS.SLAB + 0.02, p.kind + ' ' + p.mat);
+    if (p.group === 'uf-interior') assert.ok(b.min[1] > 3.74 && b.max[1] < House.LEVELS.TOP + 0.02, p.kind + ' ' + p.mat);
+  });
+  // Rugs lie under the soft-shadow layer, so the shadow of what stands on them falls on them.
+  parts.filter(p => /^rug/.test(p.mat)).forEach(p => { const b = House.partBounds(p); assert.ok(b.max[1] - b.min[1] < 0.013, 'a thin rug'); });
+  ['boucle', 'walnut', 'leather', 'bronze', 'linen', 'flame', 'leaf'].forEach(m => assert.ok(parts.some(p => p.mat === m), m));
+});
+
+test('a turned piece: its front looks where it is told, its bounds follow it', () => {
+  const near = (p, q) => p.forEach((v, i) => assert.ok(Math.abs(v - q[i]) < 1e-9, p + ' / ' + q));
+  near(Furniture.turnPoint([0, 0, 1], { yaw: Math.PI / 2, move: [2, 0, 3] }), [3, 0, 3]);
+  const b = Furniture.turnBounds({ min: [-1, 0, -0.5], max: [1, 1, 0.5] }, [{ yaw: Math.PI / 2, move: [5, 1, 0] }]);
+  near(b.min, [4.5, 1, -1]); near(b.max, [5.5, 2, 1]);
+});
+
+test('the house outside (2026-12-21): a deep stone frame round the upper windows, a pergola over the terrace, fire and planting', () => {
+  assert.ok(House.FRAME - 6.5 >= 0.9, 'the glass stands well back in its frame');
+  const roof = parts.filter(p => p.group === 'roof').map(p => House.partBounds(p));
+  assert.ok(Math.max(...roof.map(b => b.max[2])) > House.FRAME, 'the roof runs out over it');
+  assert.ok(parts.filter(p => p.group === 'gf-roof' && p.mat === 'bronze' && p.kind === 'box').length > 20, 'the pergola');
+  assert.ok(parts.some(p => p.kind === 'flute' && p.group === 'uf-south' && p.mat === 'limestone'), 'fluted limestone under the windows');
+  ['showroom.html'].forEach(f => {
+    const html = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    assert.ok(html.indexOf('furniture.js') > 0 && html.indexOf('furniture.js') < html.indexOf('house-model.js'), 'the furniture is loaded before the house');
+  });
 });

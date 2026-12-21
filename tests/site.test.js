@@ -1255,7 +1255,7 @@ test('the stone advice is folded on the catalogue pages and open where it is the
     assert.equal(html.includes('<details class="stone-advice-fold">'), catalogue, f + ': folded exactly where there is a catalogue');
     assert.doesNotMatch(html, /<details class="stone-advice-fold" open/, f + ': closed at first');
     if (catalogue) {
-      assert.match(html, /<summary><h3 class="stone-advice-title">Какой камень выбрать для [^<]+<\/h3><\/summary>/, f);
+      assert.match(html, /<summary><h3 class="stone-advice-title">Какой камень выбрать для [^<]+<\/h3><span class="stone-advice-more"><span>Советы<\/span><span>Свернуть<\/span><\/span><\/summary>/, f);
       assert.ok(html.indexOf('<details class="stone-advice-fold">') < html.indexOf('class="stone-ways"'), f + ': the ways into the catalogue stay in view, outside the fold');
       assert.match(html, /<p>Выберите камень, а размеры и стоимость изделия посчитает конфигуратор\.<\/p>/, f);
       assert.doesNotMatch(html, /Размеры, форму, кромку и стоимость вы зададите там/, f);
@@ -1382,12 +1382,12 @@ test('liquid glass in site.css: the configure bar a floating capsule, the groups
   assert.match(calm.slice(0, calm.indexOf('\n}\n')), /backdrop-filter: none;/);
 });
 
-test('liquid glass in showroom.css: the caption, the zones, the hint, the card, the panel, «На улицу» and the ghost buttons over the scene; solid where less transparency is asked; showroom.html loads header.js for the refraction', () => {
+test('liquid glass in showroom.css (the caption stands on the picture itself since 2026-12-21): the zones, the hint, the card, the panel, «На улицу» and the ghost buttons over the scene; solid where less transparency is asked; showroom.html loads header.js for the refraction', () => {
   const sr = fs.readFileSync(path.join(site, 'css', 'showroom.css'), 'utf8');
   assert.match(sr, /--sr-glass: rgba\(30, 26, 22, 0\.\d+\);/);
   const glass = sr.slice(sr.indexOf('/* ---- liquid glass'));
   assert.ok(glass.length > 100);
-  ['.sr-caption', '.sr-zones', '.sr-hint', '.sr-card', '.sr-panel', '.sr-back', '.sr-btn-ghost'].forEach(sel =>
+  ['.sr-zones', '.sr-hint', '.sr-card', '.sr-panel', '.sr-back', '.sr-btn-ghost'].forEach(sel =>
     assert.ok(glass.slice(glass.indexOf('*/') + 2, glass.indexOf('{')).split(',').map(x => x.trim()).includes(sel), sel));
   assert.match(glass, /backdrop-filter: var\(--sr-glass-frost\);/);
   assert.match(glass, /\.glass-bend [^{]*\{[^}]*backdrop-filter: var\(--sr-glass-bend\);/);
@@ -1990,7 +1990,7 @@ test('every direction page says which stone suits it; the spa, hammams and pools
   ['stupeni', 'podokonniki', 'steny', 'panno', 'kaminy'].forEach(slug => {
     const html = fs.readFileSync(path.join(dir, slug + '.html'), 'utf8');
     assert.ok(html.indexOf('stone-advice') < html.indexOf('stone-controls'), slug);
-    assert.match(html, /<button type="button" class="stone-way" data-stone-types="[^"]+" hidden>/, slug + ': ways into the catalogue by type');
+    assert.match(html, /<button type="button" class="stone-way" data-stone-types="[^"]+" hidden><span class="stone-way-photo"><img src="\/sayanmramor-site\/assets\/stones\//, slug + ': ways into the catalogue by type');
   });
   const css = fs.readFileSync(path.join(site, 'css', 'site.css'), 'utf8');
   assert.match(css, /\.advice-section \{ max-width: var\(--measure\); margin: 0 auto; padding: 0 var\(--gutter\) var\(--section\); \}/);
@@ -2013,14 +2013,25 @@ test('the stone window does not repeat the price sentence (it has the price row)
 // 2026-12-10 (the owner: «в премиум класс… светлая плита»): the stone advice is a light slab too -- each line a
 // card, its name over its words; the « - » between them stays in the page (read without the styles it is the
 // same line) and only the card hides it. The catalogue's heading carries a small capitals kicker.
-test('the stone advice on all 13 directions: each line a card of name and words, the dash kept for plain reading; the catalogue heading has its kicker', () => {
+test('the stone advice on all 13 directions: each line a card of name and words, the dash kept for plain reading; every way into the catalogue shows its stone', () => {
   const dir = path.join(site, 'categories');
   fs.readdirSync(dir).forEach(f => {
     const html = fs.readFileSync(path.join(dir, f), 'utf8');
     const items = [...html.matchAll(/<li><b>[^<]+<\/b>[^]*?<\/li>/g)].map(m => m[0]);
     assert.ok(items.length >= 3, f);
     items.forEach(li => assert.match(li, /^<li><b>[^<]+<\/b><span class="stone-advice-dash"> - <\/span><span class="stone-advice-text">[^]+<\/span><\/li>$/, f + ': ' + li.slice(0, 60)));
-    if (html.includes('id="stoneGrid"')) assert.match(html, /<div class="stone-head">\s*<p class="section-kicker">Каталог камня<\/p>\s*<h2 id="stoneTitle">Камень<\/h2>/, f);
+    if (html.includes('id="stoneGrid"')) assert.match(html, /<div class="stone-head">\s*<h2 id="stoneTitle">Камень<\/h2>/, f);
+  });
+  // 2026-12-21 (the owner: «улучши у всех изделий вот эти блоки»): the ways are plates of stone, on all 13 pages.
+  fs.readdirSync(dir).forEach(f => {
+    const html = fs.readFileSync(path.join(dir, f), 'utf8');
+    const ways = [...html.matchAll(/<(?:button|a)[^>]*class="stone-way"[^]*?<\/(?:button|a)>/g)].map(m => m[0]);
+    assert.ok(ways.length >= 2, f);
+    ways.forEach(w => {
+      const photos = [...w.matchAll(/<img src="\/sayanmramor-site\/([^"]+)" alt="" width="560" height="330" loading="lazy"/g)].map(m => m[1]);
+      assert.equal(photos.length, ((w.match(/data-stone-types="([^"]+)"/) || ['', ''])[1].split('|')).length, f + ': a photo for each kind');
+      photos.forEach(p => assert.ok(fs.existsSync(path.join(site, p)), p));
+    });
   });
   const css = fs.readFileSync(path.join(site, 'css', 'site.css'), 'utf8');
   assert.match(css, /\.stone-advice-dash \{ display: none; \}/);
@@ -2028,22 +2039,22 @@ test('the stone advice on all 13 directions: each line a card of name and words,
   assert.match(css, /\.stone-advice-text::first-letter \{ text-transform: uppercase; \}/);
 });
 
-test('the staircase price block is a light slab: the way in on the left, the worked example as a card of parameters on the right', () => {
+test('the staircase price block is a light slab: the way in on the left, the worked example drawn with its dimensions and parameters on the right', () => {
   const stairs = fs.readFileSync(path.join(site, 'categories', 'lestnitsy.html'), 'utf8');
   const at = stairs.indexOf('<section class="price-path"');
   const block = stairs.slice(at, stairs.indexOf('</section>', at));
-  assert.match(block, /<div class="price-path-main">\s*<p class="section-kicker">Расчёт лестницы<\/p>\s*<h2 class="price-path-title" id="pricePathTitle">Сколько стоит лестница<\/h2>/);
+  assert.match(block, /<div class="price-path-main">\s*<h2 class="price-path-title" id="pricePathTitle">Сколько стоит лестница<\/h2>/);
   const card = block.slice(block.indexOf('<div class="price-path-example">'));
-  assert.match(card, /<p class="section-kicker">Пример расчёта<\/p>/);
+  assert.match(card, /<svg class="stair-drawing"[^>]*role="img" aria-label="Чертёж прямой лестницы: 16 ступеней, длина 4000 мм, ширина 1000 мм">/);
+  assert.equal((card.match(/class="stair-tread"/g) || []).length, 16, 'the drawing has the example\'s steps');
   const rows = [...card.matchAll(/<div><dt>([^<]+)<\/dt><dd>([^<]+)<\/dd><\/div>/g)].map(m => [m[1], m[2]]);
   assert.deepEqual(rows, [['Лестница', 'Прямая'], ['Размер', '4000 × 1000 мм'], ['Ступени', '16'], ['Камень', 'Мрамор Volakas']]);
   assert.match(card, /<a class="btn btn-secondary price-path-open" href="\/sayanmramor-calculator\/sayanmramor-calculator\.html\?product=lestnitsa&amp;stone=volakas&amp;pv=1&amp;productSubcategory=STAIR-01&amp;length=4000&amp;width=1000&amp;stair-marches=1&amp;stepCountInput=16">Открыть пример расчёта<\/a>/);
   assert.ok(!block.includes('price-path-note'), 'the example line is the card now');
   assert.doesNotMatch(block, /—|!/);
   const css = fs.readFileSync(path.join(site, 'css', 'site.css'), 'utf8');
-  assert.match(css, /\.section-kicker \{[^}]*text-transform: uppercase;/);
-  assert.match(css, /\.price-path-inner \{[^}]*display: grid; grid-template-columns: minmax\(0, 1\.3fr\) minmax\(0, 1fr\);/);
-  assert.doesNotMatch(css.slice(css.indexOf('.section-kicker'), css.indexOf('.stone-price-note')), /—/, 'no long dash in what the CSS writes either');
+  assert.match(css, /\.price-path-inner \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.25fr\);/);
+  assert.doesNotMatch(css.slice(css.indexOf('.price-path-inner, .stone-advice'), css.indexOf('.stone-price-note')), /—/, 'no long dash in what the CSS writes either');
 });
 
 test('the GitHub Pages copy sends visitors to sayanmramor.ru (2026-11-16, the owner): every page, first thing after the charset; the domain build strips it', () => {

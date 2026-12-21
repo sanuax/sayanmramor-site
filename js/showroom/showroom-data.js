@@ -46,8 +46,8 @@
     {
       id: 'exterior', label: 'Дом', title: 'Дом снаружи',
       caption: 'Каменный фасад, входная группа с монолитными ступенями, терраса и каменные подоконники второго этажа.',
-      view: { position: [16.0, 10.2, 23.4], target: [-0.6, 2.2, 1.6] },
-      orbit: { minDistance: 13, maxDistance: 40, minPolar: 0.3, maxPolar: 1.42, azimuthRange: null },
+      view: { position: [15.2, 5.0, 25.0], target: [-0.2, 2.5, 1.2] },
+      orbit: { minDistance: 13, maxDistance: 40, minPolar: 0.3, maxPolar: 1.5, azimuthRange: null },
       hide: [],
       stones: ['steel-grey'],
     },
@@ -104,7 +104,8 @@
   // Showroom objects. `anchor` sits on the object's visible surface (the
   // marker is drawn there); `offset` is the camera position relative to the
   // anchor when the object is focused. `primary` marks the object the
-  // «Все изделия» panel flies to for that product.
+  // «Все изделия» panel flies to for that product. `suite`: pieces of
+  // one stone -- a stone tried on one of them goes on all.
   const OBJECTS = [
     // Exterior
     { id: 'facade', productKey: 'fasad', zone: 'exterior', primary: true,
@@ -118,7 +119,7 @@
       anchor: [-6.0, 4.6, 6.6], offset: [3.4, 1.4, 7.2] },
     { id: 'terrace-floor', productKey: 'pol', zone: 'exterior',
       title: 'Пол террасы', description: 'Мощение открытой террасы у гостиной каменными плитами.',
-      anchor: [5.4, 0.47, 6.8], offset: [3.4, 4.2, 6.4] },
+      anchor: [6.5, 0.47, 8.7], offset: [3.4, 4.2, 6.4] },
     // Hall
     { id: 'hall-floor', productKey: 'pol', zone: 'hall',
       title: 'Пол в холле', description: 'Пол холла из белого мрамора White Crystal: плиты крупного формата, нарезанные из трёх соседних слэбов. Любой камень и формат рассчитывается в конфигураторе.',
@@ -143,23 +144,23 @@
       title: 'Каминный портал', description: 'Портал с полкой из светлого камня по центру стены из мрамора Majestic - напротив дивана.',
       anchor: [1.306, 1.21, 2.875], offset: [4.6, 1.6, 2.4] },
     // Kitchen
-    { id: 'kitchen-counter', productKey: 'stoleshnitsa_kuhnya', zone: 'kitchen', primary: true,
+    { id: 'kitchen-counter', suite: 'worktop', productKey: 'stoleshnitsa_kuhnya', zone: 'kitchen', primary: true,
       title: 'Столешница на кухню', description: 'Рабочая столешница вдоль стены - с вырезом под мойку и варочную панель.',
       anchor: [3.2, 1.35, -4.35], offset: [1.2, 2.6, 4.6] },
-    { id: 'kitchen-backsplash', productKey: 'stoleshnitsa_kuhnya', zone: 'kitchen',
+    { id: 'kitchen-backsplash', suite: 'worktop', productKey: 'stoleshnitsa_kuhnya', zone: 'kitchen',
       title: 'Фартук', description: 'Каменный фартук над рабочей зоной - продолжение столешницы.',
       anchor: [2.3, 1.85, -4.68], offset: [0.8, 1.6, 4.6] },
-    { id: 'kitchen-island', productKey: 'stoleshnitsa_kuhnya', zone: 'kitchen',
+    { id: 'kitchen-island', suite: 'island', productKey: 'stoleshnitsa_kuhnya', zone: 'kitchen',
       title: 'Кухонный остров', description: 'Остров из камня - отдельная рабочая поверхность в центре кухни.',
       anchor: [3.3, 1.35, -2.75], offset: [1.8, 2.8, 4.4] },
-    { id: 'kitchen-bar', productKey: 'stoleshnitsa_kuhnya', zone: 'kitchen',
+    { id: 'kitchen-bar', suite: 'island', productKey: 'stoleshnitsa_kuhnya', zone: 'kitchen',
       title: 'Барная стойка', description: 'Приподнятая барная стойка, продолжающая остров.',
       anchor: [4.9, 1.55, -1.95], offset: [2.2, 2.2, 4.0] },
     // Staircase
-    { id: 'staircase', productKey: 'lestnitsa', zone: 'staircase', primary: true,
+    { id: 'staircase', suite: 'stair', productKey: 'lestnitsa', zone: 'staircase', primary: true,
       title: 'Лестница', description: 'Лестница на второй этаж из чёрного мрамора Sahara Noir с белыми и золотистыми прожилками: ступени, подступенки, площадка.',
       anchor: [-5.95, 2.1, 0.55], offset: [5.2, 2.8, 4.2] },
-    { id: 'staircase-steps', productKey: 'stupeni', zone: 'staircase',
+    { id: 'staircase-steps', suite: 'stair', productKey: 'stupeni', zone: 'staircase',
       title: 'Ступени и подступенки', description: 'Отдельные каменные ступени с подступенками - прямые, забежные или радиусные.',
       anchor: [-5.95, 0.82, 2.98], offset: [4.0, 1.8, 3.8] },
     { id: 'staircase-wall', productKey: 'stena', zone: 'staircase',
@@ -168,10 +169,10 @@
     // Bathroom
     { id: 'bath-counter', productKey: 'stoleshnitsa_vannaya', zone: 'bathroom', primary: true,
       title: 'Столешница в ванную', description: 'Подвесная каменная столешница с двумя чашами.',
-      anchor: [1.6, 4.61, -4.3], offset: [2.0, 1.8, 3.4] },
+      anchor: [1.8, 4.61, -4.3], offset: [2.0, 1.8, 3.4] },
     { id: 'bath-wall', productKey: 'stena', zone: 'bathroom',
       title: 'Стены ванной', description: 'Каменная облицовка стены за столешницей.',
-      anchor: [2.75, 5.5, -4.7], offset: [2.4, 1.0, 4.2] },
+      anchor: [1.6, 5.85, -4.7], offset: [2.4, 1.0, 4.2] },
     { id: 'bath-floor', productKey: 'pol', zone: 'bathroom',
       title: 'Пол в ванной', description: 'Каменный пол ванной - крупные плиты Calacatta Nova.',
       anchor: [0.3, 3.78, -2.0], offset: [3.2, 3.6, 2.6] },
@@ -186,6 +187,39 @@
       title: 'Подоконник в спальне', description: 'Каменный подоконник у южного окна спальни.',
       anchor: [0.8, 4.66, 6.1], offset: [1.2, 2.0, -3.4] },
   ];
+
+  // Stones to try on a piece right in the house (2026-12-21): `id` as the configurator knows it,
+  // the photograph in assets/showroom/try/. Which of them a product offers: hard ones outside and
+  // on a worktop, the showy ones on walls.
+  const TRY_PATH = '/sayanmramor-site/assets/showroom/try/';
+  const STONES = [
+    { id: 'blue-roma', name: 'Blue Roma', kind: 'кварцит' },
+    { id: 'avocatus', name: 'Avocatus', kind: 'кварцит' },
+    { id: 'patagonia', name: 'Patagonia', kind: 'кварцит' },
+    { id: 'taj-mahal', name: 'Taj Mahal', kind: 'кварцит' },
+    { id: 'cristallo', name: 'Cristallo', kind: 'кварцит' },
+    { id: 'onice-miele', name: 'Onice Miele', kind: 'оникс' },
+    { id: 'rosso-levanto', name: 'Rosso Levanto', kind: 'мрамор' },
+    { id: 'arabescato-corchia', name: 'Arabescato Corchia', kind: 'мрамор' },
+    { id: 'travertine-classic-romano', name: 'Travertine Classic Romano', kind: 'травертин' },
+    { id: 'baltic-brown', name: 'Baltic Brown', kind: 'гранит' },
+    { id: 'black-galaxy', name: 'Black Galaxy', kind: 'гранит' },
+  ].map(s => Object.assign(s, { image: TRY_PATH + s.id + '.webp' }));
+  const OUTSIDE = ['blue-roma', 'travertine-classic-romano', 'baltic-brown', 'black-galaxy', 'taj-mahal'];
+  const WALL = ['blue-roma', 'onice-miele', 'avocatus', 'patagonia', 'rosso-levanto'];
+  const WORKTOP = ['blue-roma', 'avocatus', 'patagonia', 'taj-mahal', 'black-galaxy'];
+  const FLOOR = ['arabescato-corchia', 'rosso-levanto', 'travertine-classic-romano', 'taj-mahal', 'black-galaxy'];
+  const STONES_FOR = {
+    fasad: OUTSIDE, panno: WALL, stena: WALL, kaminy: WALL,
+    stoleshnitsa_kuhnya: WORKTOP, stoleshnitsa_vannaya: ['blue-roma', 'onice-miele', 'avocatus', 'rosso-levanto', 'cristallo'],
+    pol: FLOOR, lestnitsa: FLOOR, stupeni: FLOOR, podokonnik: ['blue-roma', 'rosso-levanto', 'taj-mahal', 'arabescato-corchia', 'black-galaxy'],
+  };
+  function stoneById(id) {
+    return STONES.find(s => s.id === id) || null;
+  }
+  function stonesFor(object) {
+    return (object.zone === 'exterior' ? OUTSIDE : STONES_FOR[object.productKey]).map(stoneById);
+  }
 
   const PRODUCT_KEYS = PRODUCTS.map(p => p.key);
 
@@ -235,6 +269,7 @@
 
   return {
     CONFIGURATOR_PATH, PRODUCTS, PRODUCT_KEYS, ZONES, OBJECTS,
+    STONES, stoneById, stonesFor,
     productByKey, zoneById, objectById, objectsInZone, primaryObjectFor, buildConfiguratorUrl, objectView, isStoneId,
   };
 });

@@ -19,7 +19,7 @@
   --sr-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 1px rgba(255, 255, 255, 0.06);
   --sr-line: rgba(241, 236, 228, 0.12);
   --sr-line-strong: rgba(241, 236, 228, 0.22);
-  --sr-stage: #120f0c;      /* the model's evening room (2026-11-08) */
+  --sr-stage: #07080a;      /* the dark the house comes together in (2026-12-21) */
   --sr-radius: 14px;
   --sr-ease: var(--ease);   /* the site's own curve (css/tokens.css) */
   --sr-ease-drawer: var(--ease-drawer);   /* a sheet from the bottom edge: quick to answer, soft to land */
@@ -76,12 +76,16 @@ html, .sr-page, .sr-page * { touch-action: pan-x pan-y; }
   transition: opacity 0.6s var(--sr-ease);
 }
 .sr-loading.is-done { opacity: 0; pointer-events: none; }
-.sr-loading-mark {
-  width: 28px; height: 28px; border-radius: 50%;
-  border: 1.5px solid var(--sr-line-strong); border-top-color: var(--sr-ink);
-  animation: sr-spin 0.8s linear infinite;   /* a quicker turn: the wait feels shorter (2026-10-24) */
+/* Four slabs laid one on another, again and again (2026-12-21). */
+.sr-loading-mark { position: relative; width: 64px; height: 40px; }
+.sr-loading-mark i {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 7px; border-radius: 1px; background: #d9cbb2;
+  opacity: 0; animation: sr-lay 1.6s var(--sr-ease) infinite;
 }
-@keyframes sr-spin { to { transform: rotate(360deg); } }
+.sr-loading-mark i:nth-child(2) { bottom: 10px; left: 6px; right: 6px; background: #b9b4a8; animation-delay: 0.14s; }
+.sr-loading-mark i:nth-child(3) { bottom: 20px; left: 2px; right: 14px; background: #8d8a83; animation-delay: 0.28s; }
+.sr-loading-mark i:nth-child(4) { bottom: 30px; left: 12px; right: 8px; background: #f1ece4; animation-delay: 0.42s; }
+@keyframes sr-lay { 0% { opacity: 0; transform: translateY(-22px); } 28%, 74% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; transform: none; } }
 
 /* ---- top bar ------------------------------------------------------------- */
 .sr-top {
@@ -141,22 +145,27 @@ html, .sr-page, .sr-page * { touch-action: pan-x pan-y; }
 body.is-interior .sr-caption { transform: translateY(52px); }   /* under «На улицу»: moved, not laid out again (2026-10-24) */
 
 /* ---- zone caption: where am I, what can I make here ------------------------- */
-/* Desktop: top-left, under the header, so the bottom of the frame -- where
-   the house meets the ground -- stays clear. Moves down when «На улицу»
-   sits above it. */
+/* Desktop: straight on the picture, top left (2026-12-21: no box); the stage darkens behind it
+   (.sr-stage::after), so it reads over a light room too. Moves down when «На улицу» sits above it. */
 .sr-caption {
-  position: fixed; left: 28px; top: 76px; z-index: 10; width: 320px;
-  transition: transform 0.35s var(--sr-ease);
-  padding: 20px 22px; border-radius: var(--sr-radius);
-  background: var(--sr-panel); border: 1px solid var(--sr-line);
-  box-shadow: var(--sr-shadow);
+  position: fixed; left: 28px; top: 92px; z-index: 10; width: 330px;
+  transition: transform 0.35s var(--sr-ease), opacity 0.7s var(--sr-ease);
 }
+.sr-stage::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(9, 8, 7, 0.72), rgba(9, 8, 7, 0.46) 240px, rgba(9, 8, 7, 0) 520px);
+  transition: opacity 0.7s var(--sr-ease);
+}
+.sr-loading { z-index: 1; }
+/* The page's own words wait until the house stands. */
+.sr-top-actions, .sr-zones, .sr-markers { transition: opacity 0.7s var(--sr-ease); }
+.is-arriving .sr-caption, .is-arriving .sr-zones, .is-arriving .sr-markers, .is-arriving .sr-top-actions, .is-arriving .sr-stage::after, .is-arriving .sr-back { opacity: 0; pointer-events: none; }
 .sr-eyebrow { font-size: var(--sr-fs-meta); letter-spacing: 1.4px; text-transform: uppercase; color: var(--sr-muted); }
 /* The page title for search and screen readers (the visible titles are h2: the zone caption changes, the fallback shows only without 3D). */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.sr-caption-title { margin: 6px 0 6px; font-family: var(--sr-font-display); font-size: var(--sr-fs-title); font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
-.sr-caption-text { margin: 0 0 14px; font-size: var(--sr-fs-ui); color: var(--sr-muted); }
-.sr-caption-label { display: block; font-size: var(--sr-fs-meta); color: var(--sr-dim); margin-bottom: 8px; }
+.sr-caption-title { margin: 0 0 12px; font-family: var(--sr-font-display); font-size: 36px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.08; }
+.sr-caption-text { margin: 0 0 18px; font-size: var(--sr-fs-body); color: #ddd5c9; }
+.sr-caption-label { display: block; font-size: var(--sr-fs-meta); color: var(--sr-muted); margin-bottom: 8px; }
 .sr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .sr-chip {
   min-height: 32px; padding: 0 12px; border-radius: 999px; cursor: pointer;
@@ -164,6 +173,17 @@ body.is-interior .sr-caption { transform: translateY(52px); }   /* under «На 
   font-size: 13px; color: var(--sr-ink); transition: border-color 0.2s, background-color 0.2s, transform 0.16s var(--ease-out);
 }
 @media (hover: hover) { .sr-chip:hover { border-color: rgba(241, 236, 228, 0.5); background: rgba(241, 236, 228, 0.06); } }
+
+/* «Экскурсия по дому»: every room, one after another, by itself. */
+.sr-tour {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 20px; padding: 0 20px 0 16px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--sr-ink); color: #1e1a16; font-size: var(--sr-fs-ui); font-weight: 700;
+  transition: background-color 0.2s, transform 0.16s var(--ease-out);
+}
+.sr-tour svg { flex: none; width: 18px; height: 18px; fill: currentColor; }
+.sr-tour-stop, .is-touring .sr-tour-play { display: none; }
+.is-touring .sr-tour-stop { display: inline; }
+@media (hover: hover) { .sr-tour:hover { background: #fff; } }
 
 /* ---- zone navigation ------------------------------------------------------ */
 .sr-zones {
@@ -178,6 +198,13 @@ body.is-interior .sr-caption { transform: translateY(52px); }   /* under «На 
 }
 @media (hover: hover) { .sr-zone:hover { color: var(--sr-ink); } }
 .sr-zone[aria-current="true"] { background: var(--sr-ink); color: #1e1a16; }
+/* On the tour the room in view fills up while it is shown. */
+.is-touring .sr-zone[aria-current="true"] { position: relative; overflow: hidden; background: rgba(241, 236, 228, 0.55); isolation: isolate; }
+.is-touring .sr-zone[aria-current="true"]::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--sr-ink); transform-origin: left;
+  animation: sr-fill var(--sr-stop, 7s) linear both;
+}
+@keyframes sr-fill { from { transform: scaleX(0); } }
 
 .sr-hint {
   position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 9; margin: 0;
@@ -281,6 +308,20 @@ body.is-interior .sr-caption { transform: translateY(52px); }   /* under «На 
 .sr-share svg { width: 16px; height: 16px; }
 @media (hover: hover) { .sr-share:hover { color: var(--sr-ink); } }
 
+/* «Примерьте камень»: real slabs, the piece in the house changes at once. */
+.sr-try { margin: 0 0 18px; }
+.sr-try-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 10px; font-size: var(--sr-fs-ui); font-weight: 600; }
+.sr-try-name { font-size: 13px; font-weight: 500; color: var(--sr-muted); text-align: right; }
+.sr-stones { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.sr-stone {
+  aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 6px; cursor: pointer; background: #3a342d center / cover no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(241, 236, 228, 0.16); transition: box-shadow 0.2s, transform 0.16s var(--ease-out);
+}
+.sr-stone-own { background: #3a342d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f1ece4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 11l8-6.5L20 11v8.5H4zM10 19.5V14h4v5.5'/%3E%3C/svg%3E") center / 22px no-repeat; }
+.sr-stone[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--sr-panel-solid), 0 0 0 4px var(--sr-ink); }
+.sr-stone:active { transform: scale(0.95); }
+@media (hover: hover) { .sr-stone:not([aria-pressed="true"]):hover { box-shadow: 0 0 0 2px rgba(241, 236, 228, 0.6); } }
+
 /* ---- all products panel ---------------------------------------------------- */
 .sr-panel { width: 340px; max-height: calc(100vh - 110px); overflow-y: auto; }
 .sr-panel-head { display: flex; align-items: center; }
@@ -334,24 +375,24 @@ body.is-interior .sr-caption { transform: translateY(52px); }   /* under «На 
    a rim of light along the top. In Chromium the glass also bends the scene near its edges
    (js/header.js mountGlass puts .glass-bend on <html>); where the visitor asks for less
    transparency, or the browser cannot blur, the panels are solid as before. */
-.sr-caption, .sr-zones, .sr-hint, .sr-card, .sr-panel, .sr-back, .sr-btn-ghost, .sr-light {
+.sr-zones, .sr-hint, .sr-card, .sr-panel, .sr-back, .sr-btn-ghost, .sr-light {
   background: var(--sr-glass-shine), var(--sr-glass);
   -webkit-backdrop-filter: var(--sr-glass-frost); backdrop-filter: var(--sr-glass-frost);
 }
-.sr-caption, .sr-zones, .sr-card, .sr-panel, .sr-back { box-shadow: var(--sr-glass-rim), var(--sr-shadow); }
+.sr-zones, .sr-card, .sr-panel, .sr-back { box-shadow: var(--sr-glass-rim), var(--sr-shadow); }
 .sr-hint, .sr-btn-ghost, .sr-light { box-shadow: var(--sr-glass-rim); }
 @media (hover: hover) { .sr-btn-ghost:hover { background: var(--sr-glass-shine), var(--sr-panel); } }
 .sr-btn-ghost[aria-expanded="true"] { background: var(--sr-glass-shine), var(--sr-panel); }
-.glass-bend .sr-caption, .glass-bend .sr-zones, .glass-bend .sr-card, .glass-bend .sr-panel,
+.glass-bend .sr-zones, .glass-bend .sr-card, .glass-bend .sr-panel,
 .glass-bend .sr-back, .glass-bend .sr-btn-ghost, .glass-bend .sr-light { backdrop-filter: var(--sr-glass-bend); }
 @media (prefers-reduced-transparency: reduce) {
-  .sr-caption, .sr-zones, .sr-hint, .sr-card, .sr-panel, .sr-back, .sr-btn-ghost, .sr-light,
-  .glass-bend .sr-caption, .glass-bend .sr-zones, .glass-bend .sr-card, .glass-bend .sr-panel, .glass-bend .sr-back, .glass-bend .sr-btn-ghost, .glass-bend .sr-light {
+  .sr-zones, .sr-hint, .sr-card, .sr-panel, .sr-back, .sr-btn-ghost, .sr-light,
+  .glass-bend .sr-zones, .glass-bend .sr-card, .glass-bend .sr-panel, .glass-bend .sr-back, .glass-bend .sr-btn-ghost, .glass-bend .sr-light {
     background: var(--sr-panel-solid); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
 }
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .sr-caption, .sr-zones, .sr-hint, .sr-card, .sr-panel, .sr-back, .sr-btn-ghost, .sr-light { background: var(--sr-panel); }
+  .sr-zones, .sr-hint, .sr-card, .sr-panel, .sr-back, .sr-btn-ghost, .sr-light { background: var(--sr-panel); }
 }
 
 @media (max-width: 767px) {
@@ -366,9 +407,10 @@ body.is-interior .sr-caption { transform: translateY(52px); }   /* under «На 
   .sr-light-label { display: none; }
   .sr-caption, body.is-interior .sr-caption {
     left: 16px; right: 16px; width: auto; top: auto; bottom: calc(76px + var(--sr-safe-bottom)); transform: none;
-    padding: 14px 16px; border-radius: 12px;
   }
-  .sr-caption-title { font-size: 18px; margin: 2px 0 4px; }
+  .sr-stage::after { background: linear-gradient(0deg, rgba(9, 8, 7, 0.86), rgba(9, 8, 7, 0.62) 210px, rgba(9, 8, 7, 0) 360px); }
+  .sr-tour { margin-top: 12px; min-height: 44px; }
+  .sr-caption-title { font-size: 26px; margin: 0 0 10px; }
   .sr-caption-text { display: none; }
   .sr-caption-label { display: none; }
   .sr-chip { min-height: 36px; }
@@ -408,8 +450,19 @@ body.is-interior .sr-caption { transform: translateY(52px); }   /* under «На 
 
 /* Reduced motion: nothing slides; a card or a sheet fades in and out where it stands. */
 @media (prefers-reduced-motion: reduce) {
-  .sr-marker-dot::after, .sr-loading-mark { animation: none; }
+  .sr-marker-dot::after, .is-touring .sr-zone[aria-current="true"]::before { animation: none; }
+  .sr-loading-mark i { animation: none; opacity: 1; }
   .sr-card, .sr-panel, .glass-bend .sr-card, .glass-bend .sr-panel { animation: sr-fade 0.2s ease; }
   .sr-card.is-leaving, .sr-panel.is-leaving { animation: sr-out 0.15s ease forwards; }
 }
 @keyframes sr-fade { from { opacity: 0; } }
+
+/* A phone on its side: the name of the place and the tour alone, the bar below keeps its room. */
+@media (min-width: 768px) and (max-height: 520px) {
+  .sr-caption { top: 76px; }
+  .sr-caption-title { font-size: 26px; }
+  .sr-caption-text, .sr-caption-products { display: none; }
+  .sr-tour { margin-top: 4px; }
+  .sr-card, .sr-panel { top: 66px; max-height: calc(100vh - 78px); overflow-y: auto; }
+  .sr-zones { bottom: 10px; }
+}

@@ -19,6 +19,7 @@ export function createCameraRig(canvas, { reducedMotion }) {
   controls.zoomSpeed = 0.8;
 
   let transition = null;
+  let drift = 0;        // the slow turn of its own while nobody touches the house (0: none)
   let release = null;   // a flight the client took over: its limits closing in on the arrival's
   let insets = { left: 0, right: 0, bottom: 0 };
   let size = { width: 1, height: 1 };
@@ -54,9 +55,19 @@ export function createCameraRig(canvas, { reducedMotion }) {
     controls.update();
   }
 
+  // Two offsets from the point looked at, the second on the same turn as the first (the short way round).
+  const arc = new THREE.Spherical();
+  function arcOf(a, b) {
+    const from = new THREE.Spherical().setFromVector3(a), to = new THREE.Spherical().setFromVector3(b);
+    to.theta = from.theta + Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta));
+    return { from, to };
+  }
+
   // Eased move to `view`. onMidpoint fires halfway (the moment cut-away
   // walls change, so they switch while the camera is still travelling).
-  function goTo(view, orbit, { onMidpoint, duration } = {}) {
+  // `midpoint`: when that moment is (0..1); `swoop`: how much further out the
+  // flight swings on its way (a share of the distance).
+  function goTo(view, orbit, { onMidpoint, duration, midpoint = 0.5, swoop = 0 } = {}) {
     if (reducedMotion) {
       if (onMidpoint) onMidpoint();
       jumpTo(view, orbit);
@@ -70,10 +81,11 @@ export function createCameraRig(canvas, { reducedMotion }) {
     transition = {
       from: { position: camera.position.clone(), target: controls.target.clone() },
       to: { position: new THREE.Vector3(...view.position), target: new THREE.Vector3(...view.target) },
+      way: arcOf(camera.position.clone().sub(controls.target), new THREE.Vector3(...[0, 1, 2].map(i => view.position[i] - view.target[i]))),
       start: performance.now(),
       duration: duration || 1150,
       midpointDone: !onMidpoint,
-      onMidpoint, view, orbit,
+      onMidpoint, midpoint, swoop, view, orbit,
     };
   }
 
@@ -126,7 +138,10 @@ export function createCameraRig(canvas, { reducedMotion }) {
   }
 
   // Advances a transition; returns true while the camera is still moving.
+  let lastUpdate = 0;
   function update(now) {
+    const dt = Math.min(0.1, Math.max(0, (now - lastUpdate) / 1000));
+    lastUpdate = now;
     if (release) {
       const settling = settleRelease(now);
       return controls.update() || settling;
@@ -134,13 +149,15 @@ export function createCameraRig(canvas, { reducedMotion }) {
     if (transition) {
       const t = Math.min(1, (now - transition.start) / transition.duration);
       const k = ease(t);
-      camera.position.lerpVectors(transition.from.position, transition.to.position, k);
-      // Lift the path a little in the middle: an architectural sweep, not a
-      // straight dolly through walls.
-      camera.position.y += Math.sin(Math.PI * t) * 1.2;
       controls.target.lerpVectors(transition.from.target, transition.to.target, k);
+      // Round the point looked at, not straight through the walls: the turn, the tilt and the
+      // distance each go their own way (2026-12-21).
+      const { from, to } = transition.way;
+      const mix = key => from[key] + (to[key] - from[key]) * k;
+      arc.set(mix('radius') * (1 + transition.swoop * Math.sin(Math.PI * k)), mix('phi'), mix('theta'));
+      camera.position.setFromSpherical(arc).add(controls.target);
       camera.lookAt(controls.target);
-      if (!transition.midpointDone && t >= 0.5) {
+      if (!transition.midpointDone && t >= transition.midpoint) {
         transition.midpointDone = true;
         transition.onMidpoint();
       }
@@ -153,7 +170,10 @@ export function createCameraRig(canvas, { reducedMotion }) {
       }
       return true;
     }
-    return controls.update();
+    controls.autoRotate = drift !== 0;
+    controls.autoRotateSpeed = drift;
+    const turned = controls.update(dt);
+    return turned || drift !== 0;
   }
 
   // Keep the house / focused object centred in the part of the canvas the
@@ -183,5 +203,5 @@ export function createCameraRig(canvas, { reducedMotion }) {
     applyViewOffset();
   }
 
-  return { camera, controls, goTo, jumpTo, interrupt, update, setInsets, resize, isMoving: () => !!transition, dispose: () => controls.dispose() };
+  return { camera, controls, setDrift: speed => { drift = reducedMotion ? 0 : speed; }, goTo, jumpTo, interrupt, update, setInsets, resize, isMoving: () => !!transition, dispose: () => controls.dispose() };
 }

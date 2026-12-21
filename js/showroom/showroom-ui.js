@@ -8,13 +8,14 @@ export function createUI(doc, { Data, dispatch }) {
   const $ = id => doc.getElementById(id);
   const el = {
     zones: $('srZones'), back: $('srBack'),
-    captionZone: $('srCaptionZone'), captionTitle: $('srCaptionTitle'), captionText: $('srCaptionText'), chips: $('srChips'),
+    captionTitle: $('srCaptionTitle'), captionText: $('srCaptionText'), chips: $('srChips'),
     card: $('srCard'), cardProduct: $('srCardProduct'), cardTitle: $('srCardTitle'), cardText: $('srCardText'),
     cardContext: $('srCardContext'), cardCta: $('srCardCta'), cardExamples: $('srCardExamples'), cardClose: $('srCardClose'),
     cardShare: $('srCardShare'), cardShareLabel: $('srCardShareLabel'),
     panel: $('srPanel'), panelBtn: $('srPanelBtn'), panelClose: $('srPanelClose'), panelList: $('srPanelList'),
     contact: $('srContact'), contactBtn: $('srContactBtn'), contactClose: $('srContactClose'),
-    hint: $('srHint'),
+    hint: $('srHint'), tour: $('srTour'), tourLabel: $('srTourLabel'),
+    stones: $('srStones'), stoneName: $('srStoneName'),
   };
 
   // Zone bar.
@@ -52,6 +53,28 @@ export function createUI(doc, { Data, dispatch }) {
 
   el.back.addEventListener('click', () => dispatch({ type: 'goOutside' }));
   el.cardClose.addEventListener('click', () => dispatch({ type: 'closeCard' }));
+  // «Примерьте камень»: the house's own stone, then the ones to try. The buttons are made once per
+  // piece, so the keyboard stays where it is while a stone is changed.
+  let stonesOf = null;
+  function renderStones(card) {
+    if (stonesOf !== card.objectId) {
+      stonesOf = card.objectId;
+      el.stones.replaceChildren(...[null, ...card.stones].map(stone => {
+        const b = doc.createElement('button');
+        b.type = 'button';
+        b.className = 'sr-stone' + (stone ? '' : ' sr-stone-own');
+        b.dataset.stone = stone ? stone.id : '';
+        b.setAttribute('aria-label', stone ? stone.name + ', ' + stone.kind : 'Как в доме');
+        if (stone) b.style.backgroundImage = 'url(' + stone.image + ')';
+        b.addEventListener('click', () => dispatch({ type: 'tryStone', objectId: card.objectId, stoneId: stone ? stone.id : null }));
+        return b;
+      }));
+    }
+    const chosen = card.stone ? card.stone.id : '';
+    Array.from(el.stones.children).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.stone === chosen)));
+    el.stoneName.textContent = card.stone ? card.stone.name + ', ' + card.stone.kind : 'Как в доме';
+  }
+
   // By the state the button says, not by the panel: a panel still leaving is already closed.
   const isOpen = b => b.getAttribute('aria-expanded') === 'true';
   el.panelBtn.addEventListener('click', () => dispatch({ type: isOpen(el.panelBtn) ? 'closePanel' : 'openPanel' }));
@@ -151,7 +174,6 @@ export function createUI(doc, { Data, dispatch }) {
     el.back.hidden = !view.backVisible;
     doc.body.classList.toggle('is-interior', view.backVisible);
 
-    el.captionZone.textContent = view.zone.label;
     el.captionTitle.textContent = view.zone.title;
     el.captionText.textContent = view.zone.caption;
     el.chips.replaceChildren(...view.productsHere.map(product => {
@@ -177,6 +199,7 @@ export function createUI(doc, { Data, dispatch }) {
       el.cardTitle.textContent = card.title;
       el.cardText.textContent = card.description;
       el.cardContext.textContent = card.context;
+      renderStones(card);
       el.cardCta.textContent = card.ctaLabel;
       el.cardCta.href = card.ctaHref;
       el.cardExamples.href = card.categoryHref;
@@ -218,5 +241,12 @@ export function createUI(doc, { Data, dispatch }) {
     setTimeout(() => { el.hint.hidden = true; }, 700);
   }
 
-  return { render, showHint, hideHint };
+  // The tour: the button says what a press does, the zone in view fills up while it is shown.
+  function setTour(on, stopMs) {
+    doc.body.classList.toggle('is-touring', on);
+    if (stopMs) el.zones.style.setProperty('--sr-stop', stopMs + 'ms');
+    el.tourLabel.textContent = on ? 'Остановить' : 'Экскурсия по дому';
+  }
+
+  return { render, showHint, hideHint, setTour };
 }

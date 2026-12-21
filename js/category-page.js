@@ -430,9 +430,11 @@
     function enableWays(typeFilter, typeOptions) {
       ways.forEach(b => {
         const types = b.dataset.stoneTypes.split('|').filter(t => typeOptions.includes(t));
+        b.hidden = !types.length;   // the page's inline script shows them all at first, to hold their room
         if (!types.length) return;
         wayTypes.set(b, types);
-        b.hidden = false;
+        const count = b.querySelector('.stone-way-count');
+        if (count) count.textContent = stones.filter(s => types.includes(s.type)).length + ' в каталоге';
         b.addEventListener('click', () => {
           typeFilter.set(sameTypes(types) ? [] : types);
           apply();
@@ -441,7 +443,7 @@
         });
       });
       const box = ways.length ? ways[0].closest('.stone-ways') : null;
-      if (box) box.hidden = ways.every(b => b.hidden);
+      if (box) { box.hidden = ways.every(b => b.hidden); box.inert = false; }
     }
 
     function renderFilters() {
@@ -499,6 +501,7 @@
       .catch(() => {
         grid.innerHTML = '';
         if (filtersBox) filtersBox.hidden = true;
+        ways.forEach(b => { b.closest('.stone-ways').hidden = true; });
         more.hidden = true;
         ready();
         status.textContent = 'Не удалось загрузить каталог камня - выберите камень в конфигураторе.';

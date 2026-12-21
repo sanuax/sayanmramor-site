@@ -26,6 +26,7 @@
 //   cyl      { base:[x,y,z], radius, radiusTop?, height }
 //   rbox     { min, max, radius }                        (every edge and corner rounded, shaded smooth)
 //   lathe    { base:[x,y,z], profile:[[r,h],...], segments }  (a turned form round a vertical axis)
+// The furniture's own kinds and `turns`: furniture.js.
 // One set of stones, repeated: our own light limestone (facades, frames,
 // cornices, paving, floors, the stair), Steel Grey granite (plinth,
 // steps, outside sills, the niche, the hall wall), Viscont White granite
@@ -40,11 +41,11 @@
 // showroom-data.js).
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = factory();
+    module.exports = factory(require('./furniture.js'));
   } else {
-    root.HouseModel = factory();
+    root.HouseModel = factory(root.HouseFurniture);
   }
-})(typeof window !== 'undefined' ? window : globalThis, function () {
+})(typeof window !== 'undefined' ? window : globalThis, function (Furniture) {
 
   const FF1 = 0.45;   // ground floor finished level (plinth top)
   const SLAB = 3.45;  // underside of the upper floor slab / top of ground-floor walls
@@ -56,7 +57,9 @@
   const STAIR = { x0: -6.6, x1: -5.3, zStart: 3.4, risers: 18, going: 0.28, landingAfter: 8, landing: 1.2 };
   const RISE = (FF2 - FF1) / STAIR.risers;
   // The model's base: one slab under the house, its entrance and its terrace.
-  const BASE = { x0: -9.6, x1: 12.4, z0: -7.2, z1: 11.4, depth: 0.5 };
+  // The upper floor's street side is a deep stone frame: floor, sides and roof run out this far, the glass stays back.
+  const FRAME = 7.5;
+  const BASE = { x0: -9.3, x1: 11.2, z0: -5.8, z1: 9.9, depth: 0.25 };
 
   function stairFront(i) {
     return STAIR.zStart - i * STAIR.going - (i > STAIR.landingAfter ? STAIR.landing - STAIR.going : 0);
@@ -271,6 +274,8 @@
     pendingEnds = [];
     const parts = [];
     buildBase(parts);
+    const kit = Furniture.createKit(parts), Q = Math.PI / 2;
+    const RUG = 0.01;   // a rug's pile stays below the contact-shadow layer (showroom-scene.js), so the furniture's shadow lies on it
 
     // ---- plinth, entrance, terrace --------------------------------------------
     parts.push(box([GF.x0 - 0.05, 0, GF.z0 - 0.05], [GF.x1 + 0.05, FF1, GF.z1 + 0.05], 'steel-grey', 'site'));
@@ -283,7 +288,12 @@
       parts.push(box([E.x0 + 0.04, 0, z0], [E.x1 - 0.04, top - 0.14, z1 - 0.02], 'steel-grey', 'site'));
     });
     parts.push(box([-5.3, 0, 5.05], [-4.45, 0.9, 7.2], 'steel-grey', 'site', { bevel: 0.015 }));
-    parts.push({ kind: 'rbox', min: [-5.2, 0.9, 5.15], max: [-4.55, 1.18, 7.1], radius: 0.1, mat: 'decor', group: 'site' });
+    // A bed of tall grass along the steps, an olive tree on the landing.
+    kit.put('site', [-4.875, 0.9, 6.125], 0, k => {
+      k.rbox([-0.36, 0, -1.0], [0.36, 0.012, 1.0], 0.004, 'earth');
+      k.blades([0, 0.01, 0], [0.6, 1.85], 760, 0.66, 'blade', 11);
+    });
+    kit.put('site', [0.3, FF1 + 0.02, 5.6], 0.4, k => k.olive(2.35, 0.62, 0.27, 0.52, 'concrete', 2.2));
     parts.push(box([0.8, 0, 5.05], [1.0, 0.95, 7.2], 'steel-grey', 'site', { bevel: 0.012 }));
 
     // Terrace off the living room: limestone paving on a Steel Grey podium, steps
@@ -298,15 +308,31 @@
       parts.push(box([x0, 0, 6.04], [x1 - 0.03, top - 0.12, 8.56], 'steel-grey', 'site'));
     });
     parts.push(box([1.4, FF1 + 0.02, 8.95], [6.2, 0.95, 9.4], 'steel-grey', 'site', { bevel: 0.012 }));
-    // The planter holds soft clipped masses, as a model maker would make them.
-    [0, 1, 2, 3].forEach(k => parts.push({ kind: 'rbox', min: [1.5 + k * 1.16, 0.95, 9.04], max: [2.6 + k * 1.16, 1.2 + (k % 2) * 0.05, 9.31], radius: 0.11, mat: 'decor', group: 'site' }));
-    [7.2, 8.4].forEach(x => {
-      const y = FF1 + 0.02;
-      parts.push({ kind: 'rbox', min: [x, y, 6.3], max: [x + 0.7, y + 0.22, 8.2], radius: 0.02, mat: 'wood', group: 'site' });
-      parts.push({ kind: 'rbox', min: [x + 0.03, y + 0.22, 6.68], max: [x + 0.67, y + 0.32, 8.17], radius: 0.04, mat: 'fabric-light', group: 'site' });
-      parts.push({ kind: 'beam', from: [x + 0.35, y + 0.3, 6.72], to: [x + 0.35, y + 0.68, 6.36], width: 0.62, height: 0.07, mat: 'fabric-light', group: 'site' });
-      parts.push({ kind: 'rbox', min: [x + 0.15, y + 0.52, 6.36], max: [x + 0.55, y + 0.7, 6.5], radius: 0.06, mat: 'decor', group: 'site' });
+    kit.put('site', [3.8, 0.95, 9.175], 0, k => {
+      k.rbox([-2.3, 0, -0.17], [2.3, 0.012, 0.17], 0.004, 'earth');
+      k.blades([0, 0.01, 0], [4.5, 0.26], 1100, 0.52, 'blade', 23);
     });
+    {
+      const y = FF1 + 0.02;
+      kit.put('site', [7.5, y, 7.35], 0, k => k.lounger());
+      kit.put('site', [8.75, y, 7.35], 0, k => k.lounger());
+      kit.put('site', [8.12, y, 6.6], 0, k => { k.sideTable(0.36, 0.17); k.bowl([0, 0.36, 0], 0.09, 0.06, 'clay'); });
+      // A bowl of fire between two chairs.
+      kit.put('site', [3.05, y, 7.35], 0, k => k.firePit(0.42));
+      kit.put('site', [1.95, y, 7.2], Q + 0.1, k => k.barrel());
+      kit.put('site', [4.1, y, 7.75], -Q - 0.35, k => k.barrel());
+    }
+
+    // The pergola over the terrace: a slim dark bronze frame, blades that draw stripes of shade.
+    {
+      const R = 'gf-roof', p = { x0: 3.95, x1: 9.75, z0: 5.54, z1: 9.12, lo: 3.0, hi: 3.16 };
+      [[p.x0, p.z1], [p.x1, p.z1], [p.x1, p.z0]].forEach(([x, z]) => parts.push(box([x - 0.045, FF1 + 0.02, z - 0.045], [x + 0.045, p.lo, z + 0.045], 'bronze', R)));
+      [p.z0, p.z1].forEach(z => parts.push(box([p.x0 - 0.05, p.lo, z - 0.05], [p.x1 + 0.05, p.hi, z + 0.05], 'bronze', R)));
+      [p.x0, p.x1].forEach(x => parts.push(box([x - 0.05, p.lo, p.z0 + 0.05], [x + 0.05, p.hi, p.z1 - 0.05], 'bronze', R)));
+      const n = 20, step = (p.x1 - p.x0) / n;
+      for (let k = 1; k < n; k++) parts.push(box([p.x0 + k * step - 0.016, p.lo + 0.02, p.z0 + 0.05], [p.x0 + k * step + 0.016, p.hi - 0.01, p.z1 - 0.05], 'bronze', R));
+      parts.push(box([p.x0 + 0.1, p.lo - 0.012, p.z1 - 0.012], [p.x1 - 0.1, p.lo, p.z1 + 0.012], 'lamp', R));
+    }
 
     // ---- ground floor: limestone skin on a plaster core ---------------------------
     const gfClad = { module: [1.5, 0.75], stagger: 0.5, gap: 0.008, chamfer: 0.007 };
@@ -334,8 +360,15 @@
     wall(parts, { axis: 'x', outer: -0.4, inward: 1, u: [3.0, GF.z1 - 0.06], v: [FF1, SLAB], group: 'gf-south', layers: nicheLayers });
     wall(parts, { axis: 'z', outer: 3.0, inward: -1, u: [-3.2, -0.4], v: [FF1, SLAB], group: 'gf-south', layers: nicheLayers,
       openings: [{ u0: -2.45, u1: -1.25, v0: FF1, v1: 3.15 }, { u0: -1.0, u1: -0.6, v0: FF1, v1: 3.15, glass: true }] });
-    parts.push(box([-2.45, FF1 + 0.02, 2.8], [-1.25, 3.15, 2.86], 'wood-dark', 'gf-south'));
-    parts.push(box([-1.43, 1.0, 2.86], [-1.4, 2.3, 2.92], 'metal-dark', 'gf-south'));
+    // The front door: fluted walnut, a long bronze pull. Curtains by the living room's glass.
+    parts.push(box([-2.45, FF1 + 0.02, 2.8], [-1.25, 3.15, 2.86], 'walnut', 'gf-south'));
+    kit.put('gf-south', [0, 0, 0], 0, k => {
+      k.flute({ plane: 'z', at: 2.86, normal: 1, a: [-2.44, -1.26], b: [FF1 + 0.03, 3.14], pitch: 0.06, depth: 0.016 }, 'walnut');
+      k.tube([[-1.42, 0.9, 2.93], [-1.42, 2.7, 2.93]], 0.016, 'bronze');
+      [1.1, 2.5].forEach(y => k.tube([[-1.42, y, 2.87], [-1.42, y, 2.93]], 0.009, 'bronze'));
+      k.drape([1.22, 4.6], [1.95, 4.6], FF1 + 0.03, SLAB - 0.03, 7, 0.045, 'linen', 1);
+      k.drape([5.95, 4.6], [6.62, 4.6], FF1 + 0.03, SLAB - 0.03, 7, 0.045, 'linen', 2);
+    });
     clad(parts, {
       plane: 'y', at: FF1, normal: 1, depth: 0.02, a: [-3.2, -0.4], b: [3.0, GF.z1], module: [1.4, 1.0],
       gap: 0.005, chamfer: 0.004, mat: 'steel-grey', group: 'site', object: 'entrance-steps', bed: false,   // with the steps: it stays when the street wall is cut away
@@ -410,13 +443,20 @@
       clad(parts, spec);
     }
     parts.push(box([-3.4, SLAB - 0.04, -4.664], [0.93, SLAB - 0.01, -4.6], 'lamp', 'gf-interior'));
-    // A bench: a timber seat on two stone blocks.
-    parts.push(box([-2.5, 0.86, -4.6], [0.1, 0.92, -4.18], 'wood', 'gf-interior', { bevel: 0.01 }));
-    [-2.3, -0.25].forEach(x => parts.push(box([x, FF1 + 0.02, -4.56], [x + 0.35, 0.86, -4.22], 'limestone-light', 'gf-interior', { bevel: 0.008 })));
+    // A bench: a long walnut seat on two stone drums, a pad along it.
+    kit.put('gf-interior', [-1.2, FF1 + 0.02, -4.36], 0, k => {
+      [-0.95, 0.95].forEach(x => k.lathe([x, 0, 0], [[0, 0], [0.16, 0], [0.165, 0.01], [0.165, 0.36], [0, 0.36]], 'limestone-light', 48));
+      k.top([0, 0.36, 0], { w: 2.7, d: 0.44, corner: 0.21 }, 0.05, 'walnut');
+      k.pad([0.35, 0.41, 0], { w: 1.7, d: 0.38, corner: 0.18 }, 0.07, 0.03, 0.01, 'boucle-light');
+    });
     // Window seat: a deep stone sill under the hall's north window.
     parts.push(box([-5.95, 0.9, -4.85], [-3.75, 0.96, -4.08], 'limestone-light', 'gf-interior', { bevel: 0.006, object: 'hall-sill' }));
-    parts.push(box([-5.88, FF1 + 0.02, -4.7], [-3.82, 0.9, -4.16], 'wood-dark', 'gf-interior'));
-    parts.push(box([-5.7, 0.96, -4.62], [-4.7, 1.04, -4.2], 'fabric-light', 'gf-interior', { bevel: 0.025 }));
+    parts.push(box([-5.88, FF1 + 0.02, -4.7], [-3.82, 0.9, -4.16], 'walnut', 'gf-interior'));
+    kit.put('gf-interior', [-5.3, 0.96, -4.43], 0, k => {
+      k.pad([0, 0, 0], { w: 1.1, d: 0.5, corner: 0.09 }, 0.09, 0.035, 0.012, 'boucle-light');
+      k.pillow([-0.36, 0.1, -0.1], [0.42, 0.15, 0.42], 'clay', [{ pitch: 1.15 }, { yaw: 0.35 }], 2);
+      k.pillow([-0.02, 0.1, -0.12], [0.38, 0.14, 0.38], 'velvet', [{ pitch: 1.2 }, { yaw: -0.12 }], 5);
+    });
 
     // ---- living room -------------------------------------------------------------------
     // The feature wall: Majestic, bookmatched from two consecutive slabs of
@@ -483,110 +523,81 @@
       // that stops short of the frame's edge.
       dark([X(0), y1, Z(-1, w)], [X(0.06), yH, Z(1, w)]);
       dark([X(0.06), y1, Z(-1, w)], [X(0.18), y1 + 0.01, Z(1, w)]);
+      // It is lit: three logs across the grate, flames of different height.
+      kit.put('gf-interior', [X(0.115), y1 + 0.01, FP.zc], Q, k => {
+        [[-0.24, 0.2, 0.025, 0.02], [-0.2, 0.24, 0.028, -0.02], [-0.16, 0.12, 0.068, 0]].forEach(([a, b, y, z]) => k.tube([[a, y, z - 0.012], [b, y + 0.008, z + 0.012]], 0.024, 'earth'));
+        [[-0.17, 0.16], [-0.09, 0.26], [-0.01, 0.34], [0.07, 0.22], [0.14, 0.28], [0.2, 0.14]].forEach(([x, h], i) => k.lathe([x, 0.05, (i % 2) * 0.02 - 0.01], [[0, 0], [0.024, 0.015], [0.036, h * 0.28], [0.018, h * 0.68], [0, h]], 'flame', 24));
+      });
     }
-    // ---- furniture, as in a design project ---------------------------------------
-    // Soft upholstered forms (rounded, shaded smooth), turned tables and
-    // lamps, a few quiet objects. Same layout as before.
+    // ---- furniture, as in a design project (furniture.js) --------------------------
     const F = FF1 + 0.02, G = 'gf-interior';
-    const rbox = (min, max, r, mat, group = G) => parts.push({ kind: 'rbox', min, max, radius: r, mat, group });
-    const lathe = (base, profile, mat, group = G, segments = 40) => parts.push({ kind: 'lathe', base, profile, mat, group, segments });
-    const beam = (from, to, w, mat, group = G) => parts.push({ kind: 'beam', from, to, width: w, height: w, mat, group });
-    const zr = (a, b) => [Math.min(a, b), Math.max(a, b)];
-    // A vase with a few dry branches.
-    const branches = (x, y, z, h, seed) => {
-      for (let k = 0; k < 5; k++) {
-        const a = seed + k * 1.3, l = h * (0.7 + ((k * 37) % 10) / 30);
-        const tip = [x + Math.cos(a) * l * 0.35, y + l, z + Math.sin(a) * l * 0.35];
-        beam([x, y, z], tip, 0.007, 'wood-dark');
-        beam(tip, [tip[0] + Math.cos(a + 0.8) * 0.12, tip[1] + 0.06, tip[2] + Math.sin(a + 0.8) * 0.12], 0.005, 'wood-dark');
-      }
-    };
-    const vase = (x, y, z, h, w) => lathe([x, y, z], [[0, 0], [w * 0.7, 0], [w, h * 0.35], [w * 0.85, h * 0.75], [w * 0.4, h * 0.95], [w * 0.45, h], [0, h]], 'ceramic');
-    // A lounge armchair; facing +1 looks towards +z.
-    const armchair = (cx, cz, facing) => {
-      const Z = (a, b) => zr(cz + facing * a, cz + facing * b);
-      const [p0, p1] = Z(-0.34, 0.34);
-      rbox([cx - 0.34, F, p0], [cx + 0.34, F + 0.05, p1], 0.01, 'wood-dark');
-      const [b0, b1] = Z(-0.4, 0.4);
-      rbox([cx - 0.41, F + 0.05, b0], [cx + 0.41, F + 0.34, b1], 0.06, 'fabric');
-      const [s0, s1] = Z(-0.24, 0.38);
-      rbox([cx - 0.3, F + 0.32, s0], [cx + 0.3, F + 0.45, s1], 0.055, 'fabric-light');
-      const [k0, k1] = Z(-0.4, -0.2);
-      rbox([cx - 0.41, F + 0.32, k0], [cx + 0.41, F + 0.8, k1], 0.08, 'fabric');
-      [-1, 1].forEach(sx => rbox([cx + (sx < 0 ? -0.41 : 0.29), F + 0.32, b0], [cx + (sx < 0 ? -0.29 : 0.41), F + 0.6, b1], 0.055, 'fabric'));
-    };
+    const put = (x, z, yaw, make, y = F) => kit.put(G, [x, y, z], yaw, make);
 
-    // Living room: a soft rug, the sofa facing the panno, two lounge chairs
-    // across a round stone table.
-    rbox([1.95, F, 1.1], [5.8, F + 0.012, 4.5], 0.005, 'rug');
-    rbox([4.42, F, 1.15], [5.25, F + 0.06, 4.35], 0.01, 'wood-dark');
-    rbox([4.28, F + 0.06, 1.0], [5.4, F + 0.27, 4.5], 0.05, 'fabric');
-    [[1.24, 2.24], [2.25, 3.25], [3.26, 4.26]].forEach(([z0, z1]) => {
-      rbox([4.29, F + 0.25, z0], [5.12, F + 0.4, z1], 0.065, 'fabric-light');
-      rbox([4.96, F + 0.36, z0 + 0.01], [5.2, F + 0.84, z1 - 0.01], 0.1, 'fabric-light');
+    // Living room: a long curved sofa open to the fire, two barrel chairs, a pair of
+    // pebble tables, a lamp on an arc over them, an olive tree where the kitchen begins.
+    put(3.35, 2.75, 0.12, k => k.pad([0, 0, 0], { w: 3.9, d: 3.7, round: true, pebble: 0.05 }, RUG, 0.004, 0, 'rug'));
+    put(4.82, 2.875, -Q, k => k.curvedSofa(2.55, 0.74, 0.98, 4), F);
+    put(2.95, 3.02, 0.2, k => {
+      k.pebbleTable(1.12, 0.82, 0.32, 'concrete');
+      k.books([-0.22, 0.32, 0.06], 0.4, ['clay', 'boucle-light']);
+      k.bowl([0.2, 0.32, -0.08], 0.13, 0.07, 'ceramic');
     });
-    rbox([5.12, F + 0.25, 1.0], [5.4, F + 0.7, 4.5], 0.07, 'fabric');
-    [[1.0, 1.24], [4.26, 4.5]].forEach(([z0, z1]) => rbox([4.28, F + 0.25, z0], [5.4, F + 0.55, z1], 0.08, 'fabric'));
-    rbox([4.84, F + 0.4, 1.34], [5.0, F + 0.8, 1.76], 0.07, 'decor');
-    rbox([4.84, F + 0.4, 3.74], [5.0, F + 0.8, 4.16], 0.07, 'decor');
-    rbox([4.4, F + 0.4, 3.45], [4.98, F + 0.425, 3.98], 0.01, 'fabric');   // a folded throw
-    // Round table: a turned pedestal under a thick limestone top.
-    lathe([3.35, F, 2.75], [[0, 0], [0.3, 0], [0.3, 0.006], [0.25, 0.05], [0.22, 0.33], [0, 0.33]], 'wood-dark');
-    lathe([3.35, F + 0.33, 2.75], [[0, 0], [0.56, 0], [0.578, 0.014], [0.578, 0.036], [0.56, 0.05], [0, 0.05]], 'limestone-light', G, 64);
-    rbox([3.02, F + 0.38, 2.5], [3.38, F + 0.405, 2.78], 0.004, 'decor');
-    rbox([3.05, F + 0.405, 2.53], [3.35, F + 0.428, 2.76], 0.004, 'fabric');
-    lathe([3.62, F + 0.38, 2.95], [[0, 0], [0.06, 0], [0.13, 0.035], [0.155, 0.075], [0.145, 0.078], [0.12, 0.045], [0, 0.03]], 'ceramic');
-    armchair(3.35, 1.0, 1);
-    armchair(3.35, 4.25, -1);
-    // Side table and lamp at the sofa's end.
-    lathe([4.75, F, 0.66], [[0, 0], [0.19, 0], [0.19, 0.012], [0.035, 0.03], [0.03, 0.5], [0.22, 0.5], [0.22, 0.53], [0, 0.53]], 'metal-dark');
-    vase(4.72, F + 0.53, 0.62, 0.22, 0.07);
-    // Floor lamp: a weighted disc, a thin stem, a soft drum.
-    lathe([5.6, F, 0.85], [[0, 0], [0.17, 0], [0.17, 0.012], [0.03, 0.026], [0, 0.026]], 'metal-dark');
-    beam([5.6, F + 0.02, 0.85], [5.6, 1.32, 0.85], 0.016, 'metal-dark');
-    lathe([5.6, 1.3, 0.85], [[0, 0], [0.21, 0], [0.2, 0.32], [0, 0.32]], 'shade');
-    // By the glazing: a tall vase with branches.
-    vase(6.25, F, 4.35, 0.62, 0.17);
-    branches(6.25, F + 0.6, 4.35, 0.9, 0.4);
-    // On the mantel shelf.
-    vase(1.28, 1.52, 2.32, 0.26, 0.06);
-    vase(1.3, 1.52, 3.45, 0.16, 0.07);
+    put(3.25, 2.16, 0.9, k => { k.pebbleTable(0.6, 0.54, 0.44, 'walnut', true); k.vase([0.05, 0.44, 0.02], 0.2, 0.06, 'clay', 'round'); });
+    put(2.35, 0.78, 0.42, k => k.barrel('velvet', 'velvet'));
+    put(3.5, 0.5, -0.2, k => k.barrel('velvet', 'velvet'));
+    put(2.45, 4.25, 0, k => k.pouf(0.27, 0.36, 'leather'));
+    put(5.45, 0.78, -0.62, k => k.arcLamp(2.1, 1.75));
+    put(6.05, -0.55, 0, k => k.olive(2.3, 0.62, 0.27, 0.46, 'clay', 0.7));
+    // On the mantel shelf, on the window sill.
+    put(1.28, 2.3, 0, k => { k.vase([0, 0, 0], 0.32, 0.07, 'ceramic', 'bottle'); k.branches([0, 0.3, 0], 0.42, 1.1); }, 1.51);
+    put(1.3, 3.42, 0, k => { k.vase([0, 0, 0], 0.17, 0.09, 'clay', 'round'); k.vase([0.02, 0, -0.17], 0.11, 0.05, 'concrete', 'round'); }, 1.51);
+    put(6.6, 1.1, 0, k => { k.vase([0, 0, 0], 0.3, 0.1, 'ceramic', 'round'); k.branches([0, 0.28, 0], 0.4, 2.4, 'twig', 'leaf'); }, 1.31);
+    put(6.6, 4.05, Q, k => k.books([0, 0, 0], 0.15, ['ink', 'boucle-light', 'leather']), 1.31);
 
-    // ---- hall: a dining table ----------------------------------------------------
-    const DZ = -1.9;   // the table's near edge
-    rbox([-3.45, F + 0.72, DZ], [-1.35, F + 0.76, DZ + 1.0], 0.018, 'wood');
-    [-3.2, -1.68].forEach(x => rbox([x, F, DZ + 0.14], [x + 0.08, F + 0.72, DZ + 0.86], 0.012, 'wood'));
-    rbox([-3.2, F + 0.62, DZ + 0.46], [-1.6, F + 0.67, DZ + 0.54], 0.01, 'wood');
-    const chair = (cx, cz, facing) => {
-      const back = cz - facing * 0.22;
-      [[-0.2, -0.2], [0.2, -0.2], [0.2, 0.2], [-0.2, 0.2]].forEach(([dx, dz]) => beam([cx + dx, F, cz + dz], [cx + dx * 0.95, F + 0.43, cz + dz * 0.95], 0.028, 'wood'));
-      rbox([cx - 0.23, F + 0.42, cz - 0.23], [cx + 0.23, F + 0.48, cz + 0.23], 0.025, 'fabric-light');
-      const [z0, z1] = zr(back, back + facing * 0.045);
-      rbox([cx - 0.22, F + 0.6, z0], [cx + 0.22, F + 0.86, z1], 0.02, 'wood');
-      [-0.2, 0.2].forEach(dx => beam([cx + dx, F + 0.43, back + facing * 0.02], [cx + dx, F + 0.62, back + facing * 0.02], 0.026, 'wood'));
+    // Hall: an oval walnut table for six under two rings of light.
+    put(-2.4, -1.4, 0, k => k.pad([0, 0, 0], { w: 3.25, d: 2.5, round: true }, RUG, 0.004, 0, 'rug-dark'));
+    put(-2.4, -1.4, 0, k => {
+      k.diningTable(2.35, 1.12);
+      k.vase([-0.1, 0.745, 0], 0.3, 0.1, 'ceramic', 'round');
+      k.branches([-0.1, 1.02, 0], 0.55, 1.7, 'twig', 'leaf');
+      k.bowl([0.5, 0.745, 0.06], 0.15, 0.07, 'clay');
+    });
+    [-0.66, 0, 0.66].forEach((x, i) => {
+      const bend = Math.abs(x) * 0.12;
+      put(-2.4 + x, -1.4 - 0.72 + bend, x * 0.12, k => k.chair());
+      put(-2.4 + x, -1.4 + 0.72 - bend, Math.PI - x * 0.12, k => k.chair());
+    });
+    put(-2.55, -1.45, 0, k => k.halo(0.62, 0, SLAB - 2.36), 2.36);
+    put(-2.15, -1.3, 0, k => k.halo(0.4, 0, SLAB - 2.62), 2.62);
+    put(-6.22, -4.12, 0, k => k.olive(2.35, 0.5, 0.24, 0.5, 'concrete', 1.4));
+    // A console of fluted walnut on the partition, a relief above it.
+    put(0.71, 2.8, -Q, k => {
+      k.rbox([-0.86, 0.06, -0.2], [0.86, 0.74, 0.17], 0.012, 'walnut');
+      k.flute({ plane: 'z', at: 0.17, normal: 1, a: [-0.85, 0.85], b: [0.07, 0.73], pitch: 0.05, depth: 0.016 }, 'walnut');
+      k.rbox([-0.8, 0, -0.17], [0.8, 0.06, 0.12], 0.004, 'bronze');
+      k.top([0, 0.74, 0], { w: 1.78, d: 0.42, corner: 0.03 }, 0.035, 'concrete');
+      k.vase([-0.55, 0.775, 0], 0.42, 0.12, 'ceramic', 'tall');
+      k.branches([-0.55, 1.15, 0], 0.55, 2.9);
+      k.mushroom([0.58, 0.775, 0], 1.25);
+      k.bowl([0.12, 0.775, 0.02], 0.14, 0.06, 'bronze');
+    });
+    const relief = (w, h, shapes, back = 'boucle-light') => k => {
+      k.rbox([-w / 2, -h / 2, 0], [w / 2, h / 2, 0.03], 0.006, 'walnut');
+      k.rbox([-w / 2 + 0.03, -h / 2 + 0.03, 0.02], [w / 2 - 0.03, h / 2 - 0.03, 0.036], 0.003, back);
+      shapes.forEach(([x, y, sw, sh, mat, turn], i) => k.pad([0, 0, 0], { w: sw, d: sh, round: true, pebble: 0.06 }, 0.012 + i * 0.005, 0.005, 0, mat, [{ pitch: Q }, { roll: turn || 0 }, { move: [x, y, 0.034] }]));
     };
-    [-2.95, -2.4, -1.85].forEach(x => { chair(x, DZ - 0.22, 1); chair(x, DZ + 1.22, -1); });
-    vase(-2.4, F + 0.76, DZ + 0.5, 0.3, 0.09);
-    branches(-2.4, F + 1.02, DZ + 0.5, 0.55, 1.7);
-    rbox([-3.75, F, DZ - 0.75], [-1.05, F + 0.01, DZ + 1.75], 0.004, 'rug');
-    // Console on the partition, an artwork above it.
-    rbox([0.5, F + 0.1, 2.0], [0.93, F + 0.78, 3.6], 0.012, 'wood-dark');
-    rbox([0.48, F + 0.78, 1.98], [0.93, F + 0.82, 3.62], 0.008, 'wood-dark');
-    vase(0.7, F + 0.82, 2.3, 0.4, 0.1);
-    branches(0.7, F + 1.18, 2.3, 0.5, 2.9);
-    lathe([0.7, F + 0.82, 3.25], [[0, 0], [0.12, 0], [0.16, 0.05], [0.17, 0.08], [0, 0.06]], 'ceramic');
-    rbox([0.895, 1.55, 2.15], [0.93, 2.55, 3.45], 0.006, 'decor');
-    rbox([0.885, 1.6, 2.2], [0.9, 2.5, 3.4], 0.004, 'fabric-light');
+    put(0.93, 2.8, -Q, relief(1.2, 0.95, [[-0.22, -0.05, 0.46, 0.62, 'clay', 0.3], [0.2, 0.08, 0.5, 0.42, 'ink', -0.4], [0.05, -0.2, 0.3, 0.24, 'boucle', 0.8], [-0.02, 0.22, 0.16, 0.16, 'leather']]), 2.32);
 
     // ---- kitchen details -------------------------------------------------------------
-    [3.0, 3.9, 4.8].forEach(x => {
-      beam([x, SLAB, -2.65], [x, 2.55, -2.65], 0.006, 'metal-dark');
-      lathe([x, 2.28, -2.65], [[0, 0], [0.15, 0], [0.16, 0.02], [0.11, 0.22], [0.025, 0.28], [0, 0.28]], 'shade');
-    });
-    lathe([4.55, 1.35, -2.7], [[0, 0], [0.08, 0], [0.18, 0.05], [0.2, 0.09], [0.19, 0.092], [0.16, 0.055], [0, 0.04]], 'ceramic');
-    rbox([5.3, 1.35, -4.66], [5.72, 1.92, -4.635], 0.008, 'wood');
-    rbox([5.5, 1.35, -4.635], [5.82, 1.72, -4.61], 0.008, 'wood-dark');
-    vase(2.75, 1.35, -4.5, 0.22, 0.06);
+    [3.0, 3.9, 4.8].forEach(x => put(x, -2.65, 0, k => {
+      k.tube([[0, 0.3, 0], [0, SLAB - 2.26, 0]], 0.004, 'bronze');
+      k.lathe([0, 0, 0], [[0, 0.04], [0.17, 0.012], [0.19, 0], [0.196, 0.006], [0.18, 0.09], [0.12, 0.17], [0.05, 0.21], [0.03, 0.3], [0, 0.3]], 'bronze', 48);
+      k.lathe([0, -0.006, 0], [[0, 0], [0.15, 0.012], [0.155, 0.03], [0, 0.03]], 'shade', 40);
+    }, 2.26));
+    put(4.62, -2.72, 0, k => { k.bowl([0, 0, 0], 0.2, 0.1, 'ceramic'); [[0, 0], [0.08, 0.05], [-0.07, 0.06], [0.01, -0.08]].forEach(([x, z], i) => k.lathe([x, 0.035, z], [[0, 0], [0.03, 0.006], [0.042, 0.035], [0.03, 0.066], [0, 0.074]], i % 2 ? 'clay' : 'velvet', 24)); }, 1.35);
+    put(2.62, -2.75, 0, k => { k.vase([0, 0, 0], 0.24, 0.085, 'concrete', 'round'); k.branches([0, 0.22, 0], 0.4, 0.6, 'twig', 'leaf'); }, 1.35);
+    put(5.5, -4.62, 0, k => { k.pad([0, 0, 0], { w: 0.34, d: 0.5, corner: 0.06 }, 0.022, 0.006, 0, 'walnut', [{ pitch: Q - 0.08 }, { move: [0, 0.255, 0] }]); k.pad([0, 0, 0], { w: 0.28, d: 0.28, round: true }, 0.02, 0.006, 0, 'oak', [{ pitch: Q - 0.12 }, { move: [0.2, 0.145, 0.03] }]); }, 1.35);
+    put(2.78, -4.5, 0, k => { k.vase([0, 0, 0], 0.24, 0.055, 'velvet', 'bottle'); k.vase([0.11, 0, 0.05], 0.17, 0.045, 'ceramic', 'bottle'); }, 1.35);
 
     // Wide stone sill with a thick front edge.
     parts.push(box([6.36, 1.26, 0.5], [6.86, 1.31, 4.5], 'limestone-light', 'gf-interior', { bevel: 0.006, object: 'living-sill' }));
@@ -608,10 +619,10 @@
       }
     };
     parts.push(box([1.57, FF1 + 0.02, -4.7], [5.95, 0.57, -4.2], 'poche', 'gf-interior'));
-    parts.push(box([1.57, 0.57, -4.7], [5.95, 1.1, -4.14], 'cabinet', 'gf-interior'));
-    parts.push(box([1.55, FF1 + 0.02, -4.7], [1.57, 1.31, -4.1], 'wood', 'gf-interior', { bevel: 0.002 }));
+    parts.push(box([1.57, 0.57, -4.7], [5.95, 1.1, -4.14], 'walnut', 'gf-interior'));
+    parts.push(box([1.55, FF1 + 0.02, -4.7], [1.57, 1.31, -4.1], 'walnut', 'gf-interior', { bevel: 0.002 }));
     parts.push(box([1.57, 1.25, -4.16], [5.95, 1.31, -4.14], 'poche', 'gf-interior'));
-    fronts(1.57, 5.95, 0.575, 1.25, -4.12, 7, [[0.28, 0.33, 0.39], [0.28, 0.33, 0.39], [1], [1], [1], [1], [0.28, 0.33, 0.39]], 'wood');
+    fronts(1.57, 5.95, 0.575, 1.25, -4.12, 7, [[0.28, 0.33, 0.39], [0.28, 0.33, 0.39], [1], [1], [1], [1], [0.28, 0.33, 0.39]], 'walnut');
     // Viscont White from two neighbouring cuts of one bundle (K0534518,
     // K0534519), every piece laid with the waves running the same way. The
     // 4.45 m worktop is longer than a 3.3 m strip: two pieces with a joint
@@ -685,7 +696,8 @@
       object: 'kitchen-island', photo: { src: VW19, plane: 'x', normal: -1, rotate: 90, mirror: true, offset: [isl.ox, 0], scale: isl.s } }));
     parts.push(box([5.39, FF1 + 0.02, -3.15], [5.45, 1.29, -2.2], 'viscont-white', 'gf-interior', {
       object: 'kitchen-island', photo: { src: VW19, plane: 'x', normal: 1, rotate: 270, mirror: true, offset: [isl.ox + (isl.len - isl.drop) * isl.s, 0], scale: isl.s } }));
-    parts.push(box([2.45, FF1 + 0.02, -3.05], [5.35, 1.29, -2.25], 'wood', 'gf-interior'));
+    parts.push(box([2.45, FF1 + 0.02, -3.05], [5.35, 1.29, -2.25], 'walnut', 'gf-interior'));
+    put(0, 0, 0, k => k.flute({ plane: 'z', at: -2.25, normal: 1, a: [2.46, 5.34], b: [F, 1.27], pitch: 0.06, depth: 0.018 }, 'walnut'), 0);   // its fluted back, behind the stools
     const bar = { src: VW18, scale: 0.92 };
     parts.push(box([2.35, 1.5, -2.15], [5.45, 1.55, -1.7], 'viscont-white', 'gf-interior', {
       bevel: 0.005, object: 'kitchen-bar', photo: Object.assign({ plane: 'y', rotate: 180, offset: [0.1, 0.05] }, bar) }));
@@ -693,22 +705,8 @@
       object: 'kitchen-bar', photo: Object.assign({ plane: 'z', normal: -1, offset: [0.1, 0.55] }, bar) }));
     [[2.35, -1], [5.39, 1]].forEach(([x, normal]) => parts.push(box([x, FF1 + 0.02, -2.15], [x + 0.06, 1.5, -1.7], 'viscont-white', 'gf-interior', {
       object: 'kitchen-bar', photo: Object.assign({ plane: 'x', normal, rotate: 90, offset: [normal < 0 ? 0.1 : 1.6, 0.05] }, bar) })));
-    // Bar stools: a slim dark-metal frame (splayed legs, a footrest ring),
-    // an oak seat frame, an upholstered seat and a low back.
-    [3.1, 3.9, 4.7].forEach(x => {
-      const z = -1.35, f = FF1 + 0.02, seat = 1.17, legAt = h => 0.2 - 0.04 * (h - f) / (seat - f);
-      const leg = (sx, sz, h) => [x + sx * legAt(h), h, z + sz * legAt(h)];
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => parts.push({
-        kind: 'beam', from: leg(sx, sz, f), to: leg(sx, sz, seat), width: 0.02, height: 0.02, mat: 'metal-dark', group: 'gf-interior' }));
-      const ring = 0.77;
-      [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]].forEach(([a, b]) => parts.push({
-        kind: 'beam', from: leg(a[0], a[1], ring), to: leg(b[0], b[1], ring), width: 0.014, height: 0.014, mat: 'metal-dark', group: 'gf-interior' }));
-      parts.push(box([x - 0.2, seat, z - 0.2], [x + 0.2, seat + 0.02, z + 0.2], 'wood-dark', 'gf-interior', { bevel: 0.006 }));
-      parts.push(box([x - 0.19, seat + 0.02, z - 0.19], [x + 0.19, seat + 0.075, z + 0.19], 'fabric', 'gf-interior', { bevel: 0.022 }));
-      [-0.14, 0.14].forEach(dx => parts.push({
-        kind: 'beam', from: [x + dx, seat + 0.02, z + 0.18], to: [x + dx, seat + 0.26, z + 0.205], width: 0.014, height: 0.014, mat: 'metal-dark', group: 'gf-interior' }));
-      parts.push(box([x - 0.18, seat + 0.18, z + 0.19], [x + 0.18, seat + 0.29, z + 0.235], 'fabric', 'gf-interior', { bevel: 0.02 }));
-    });
+    // Bar stools: a slim bronze frame with a ring for the feet, a leather seat and a bent back.
+    [3.1, 3.9, 4.7].forEach((x, i) => put(x, -1.36, Math.PI + (i - 1) * 0.12, k => k.stool(0.7)));
 
     // ---- staircase ------------------------------------------------------------------------
     // Treads and risers of Sahara Noir (the owner, 2026-11-08: a marble stair), black marble
@@ -726,7 +724,9 @@
       const riser = { src, plane: 'z', normal: 1, offset: [(k % 2) * 1.6 + 0.1, 0.1 + (k % 9) * 0.19], mirror: i % 3 === 1 };
       parts.push(box([STAIR.x0, top - 0.05, zBack], [STAIR.x1, top, zFront + 0.03], 'sahara-noir', 'stair', { bevel: 0.006, object, photo: tread }));
       parts.push(box([STAIR.x0, top - RISE, zFront - 0.02], [STAIR.x1, top - 0.05, zFront], 'sahara-noir', 'stair', { object, photo: riser }));
-      parts.push(box([STAIR.x0 + 0.02, FF1, zBack], [STAIR.x1 - 0.02, top - 0.05, zFront - 0.02], 'plaster', 'stair'));
+      parts.push(box([STAIR.x0 + 0.02, FF1, zBack], [STAIR.x1 - 0.02, top - 0.05, zFront - 0.02], 'walnut', 'stair'));
+      // Fluted walnut under the flight, step by step; its uneven top stays behind the stringer.
+      if (top - 0.06 > FF1 + 0.12) kit.put('stair', [0, 0, 0], 0, k => k.flute({ plane: 'x', at: STAIR.x1 - 0.02, normal: 1, a: [zBack, zFront], b: [FF1 + 0.02, top - 0.06], pitch: 0.075, depth: 0.028 }, 'walnut'));
       if (i % 2 === 1 && i !== STAIR.landingAfter && top < SLAB - 0.3) {
         const zc = (zFront + zBack) / 2;
         parts.push(box([-6.668, top + 0.18, zc - 0.12], [-6.655, top + 0.22, zc + 0.12], 'lamp', 'stair'));
@@ -740,12 +740,12 @@
     flights.forEach(([[z0, y0], [z1, y1]]) => {
       parts.push({ kind: 'beam', from: [xs, y0 - 0.12, z0], to: [xs, y1 - 0.12, z1], width: 0.06, height: 0.34, mat: 'sahara-noir', group: 'stair' });
       parts.push({ kind: 'beam', from: [xs + 0.005, y0 + 0.52, z0], to: [xs + 0.005, y1 + 0.52, z1], width: 0.015, height: 0.86, mat: 'glass', group: 'stair' });
-      parts.push({ kind: 'beam', from: [xs + 0.005, y0 + 0.97, z0], to: [xs + 0.005, y1 + 0.97, z1], width: 0.05, height: 0.05, mat: 'wood', group: 'stair' });
+      parts.push({ kind: 'beam', from: [xs + 0.005, y0 + 0.97, z0], to: [xs + 0.005, y1 + 0.97, z1], width: 0.05, height: 0.05, mat: 'walnut', group: 'stair' });
     });
     const landTop = stairTop(L), landBack = stairBack(L), landFront = stairFront(L) + 0.03;
     parts.push(box([STAIR.x1, landTop - 0.3, landBack], [STAIR.x1 + 0.06, landTop + 0.02, landFront], 'sahara-noir', 'stair', { bevel: 0.006 }));
     parts.push(box([xs - 0.003, landTop + 0.09, landBack + 0.005], [xs + 0.012, landTop + 0.95, landFront - 0.005], 'glass', 'stair'));
-    parts.push(box([xs - 0.02, landTop + 0.945, landBack], [xs + 0.03, landTop + 0.995, landFront], 'wood', 'stair'));
+    parts.push(box([xs - 0.02, landTop + 0.945, landBack], [xs + 0.03, landTop + 0.995, landFront], 'walnut', 'stair'));
     // The stone wall the stair climbs along.
     clad(parts, {
       plane: 'x', at: -6.7, normal: 1, depth: 0.036, a: [STAIR_END, 4.7], b: [FF1 + 0.02, SLAB], origin: [STAIR_END, FF1 + 0.02],
@@ -755,7 +755,7 @@
     // ---- slabs ---------------------------------------------------------------------------------
     // Upper floor slab with the stair void; the terrace roof over the east wing.
     [
-      [[UF.x0, SLAB, 3.4], [UF.x1, FF2, UF.z1]],
+      [[UF.x0, SLAB, 3.4], [UF.x1, FF2, FRAME - 0.1]],
       [[UF.x0, SLAB, UF.z0], [UF.x1, FF2, STAIR_END]],
       [[UF.x0, SLAB, STAIR_END], [-6.664, FF2, 3.4]],   // the void's edge is flush with the stair wall's stone face
       [[-3.5, SLAB, STAIR_END], [UF.x1, FF2, 3.4]],
@@ -768,15 +768,18 @@
     // It stays within the upper walls' thickness (bw), so it never shows
     // inside the rooms; the timber soffit runs up to it.
     const bw = 0.2;
-    parts.push(box([UF.x0 - 0.04, beltLow, UF.z0 - 0.04], [UF.x0 + bw, FF2 + 0.06, UF.z1 + 0.04], 'limestone-light', 'uf-floor', belt));
-    parts.push(box([UF.x0 + bw, beltLow, UF.z1 - bw], [UF.x1 + 0.04, FF2 + 0.06, UF.z1 + 0.04], 'limestone-light', 'uf-floor', belt));
+    parts.push(box([UF.x0 - 0.04, beltLow, UF.z0 - 0.04], [UF.x0 + bw, FF2 + 0.06, FRAME + 0.04], 'limestone-light', 'uf-floor', belt));
+    parts.push(box([UF.x0 + bw, beltLow, FRAME - bw], [UF.x1 + 0.04, FF2 + 0.06, FRAME + 0.04], 'limestone-light', 'uf-floor', belt));
     parts.push(box([UF.x0 + bw, beltLow, UF.z0 - 0.04], [UF.x1 + 0.04, FF2 + 0.06, UF.z0 + bw], 'limestone-light', 'uf-floor', belt));
-    parts.push(box([UF.x1 - bw, beltLow, GF.z1], [UF.x1 + 0.04, FF2 + 0.06, UF.z1 - bw], 'limestone-light', 'uf-floor', belt));
-    parts.push(box([UF.x0 + bw, SLAB - 0.025, GF.z1], [UF.x1 - bw, SLAB, UF.z1 - bw], 'wood', 'uf-floor'));
-    parts.push(box([UF.x0 + bw, SLAB - 0.025, UF.z0 + bw], [GF.x0, SLAB, GF.z1], 'wood', 'uf-floor'));
-    parts.push(box([-3.2, SLAB - 0.025, 3.0], [-0.4, SLAB, GF.z1], 'wood', 'uf-floor'));
+    parts.push(box([UF.x1 - bw, beltLow, GF.z1], [UF.x1 + 0.04, FF2 + 0.06, FRAME - bw], 'limestone-light', 'uf-floor', belt));
+    // The frame's floor before the glass, stone slabs.
+    clad(parts, { plane: 'y', at: FF2, normal: 1, depth: 0.02, a: [UF.x0 + bw, UF.x1 - bw], b: [UF.z1, FRAME - bw], module: [1.4, 0.8], gap: 0.005, chamfer: 0.004, mat: 'paving', group: 'uf-floor', bed: false });
+    parts.push(box([UF.x0 + bw, SLAB - 0.025, GF.z1], [UF.x1 - bw, SLAB, FRAME - bw], 'walnut', 'uf-floor'));
+    parts.push(box([UF.x0 + bw, SLAB - 0.025, UF.z0 + bw], [GF.x0, SLAB, GF.z1], 'walnut', 'uf-floor'));
+    parts.push(box([-3.2, SLAB - 0.025, 3.0], [-0.4, SLAB, GF.z1], 'walnut', 'uf-floor'));
     const downlight = (x, z) => parts.push(box([x - 0.07, SLAB - 0.03, z - 0.07], [x + 0.07, SLAB - 0.024, z + 0.07], 'lamp', 'uf-floor'));
     [-7.4, -5.9, -4.4, 0.6, 2.1].forEach(x => downlight(x, 5.65));
+    [-7.4, -4.6, -1.8, 1.0].forEach(x => downlight(x, 6.8));
     [3.55, 4.4].forEach(z => downlight(-1.8, z));
     [-3.5, -1.0, 1.5, 4.0].forEach(z => downlight(-7.75, z));
 
@@ -823,11 +826,21 @@
     const ufClad = { module: [0.8, 1.6], gap: 0.008, chamfer: 0.006 };
     const ufLayers = [{ t: 0.06, mat: 'limestone', clad: ufClad }, { t: 0.2, mat: 'plaster' }];
     const ufFrame = { width: 0.2, depth: 0.36, mat: 'limestone-light' };
-    const w1 = { u0: -7.6, u1: -4.4, v0: 4.6, v1: 6.4, glass: true };
-    const w2 = { u0: -3.0, u1: 2.6, v0: 4.6, v1: 6.4, glass: true };
+    // Two long windows, set back inside the frame, over a parapet of fluted limestone.
+    const w1 = { u0: -7.85, u1: -1.5, v0: 4.6, v1: 6.62, glass: true };
+    const w2 = { u0: -0.5, u1: 2.85, v0: 4.6, v1: 6.62, glass: true };
     const ufSouth = { axis: 'z', outer: UF.z1, inward: -1, u: [UF.x0, UF.x1], v: [FF2, TOP], group: 'uf-south', layers: ufLayers, cap: true, openings: [w1, w2], cladTrim: [0.06, 0.06], coreTrim: [0.26, 0.26] };
     wall(parts, ufSouth);
     [w1, w2].forEach(o => surround(parts, ufSouth, o, Object.assign({ sill: { h: 0.08, mat: 'steel-grey', object: 'exterior-sills' } }, ufFrame)));
+    [w1, w2].forEach(o => {
+      const n = Math.round((o.u1 - o.u0) / 1.6);
+      for (let k = 1; k < n; k++) { const x = o.u0 + (o.u1 - o.u0) * k / n; parts.push(box([x - 0.05, 4.604, UF.z1 - 0.08], [x + 0.05, 6.616, UF.z1 + 0.27], 'limestone-light', 'uf-south', { bevel: 0.01 })); }
+    });
+    kit.put('uf-south', [0, 0, 0], 0, k => {
+      k.flute({ plane: 'z', at: UF.z1, normal: 1, a: [UF.x0 + 0.3, UF.x1 - 0.3], b: [FF2 + 0.021, 4.519], pitch: 0.12, depth: 0.055 }, 'limestone');
+      [[-7.8, -7.05], [-2.15, -1.5]].forEach(([a, c], i) => k.drape([a, 6.1], [c, 6.1], FF2 + 0.03, TOP - 0.03, 7, 0.045, 'linen', i));
+      [[-0.42, 0.1], [2.25, 2.85]].forEach(([a, c], i) => k.drape([a, 6.12], [c, 6.12], 4.68, TOP - 0.03, 6, 0.04, 'linen', i + 3));
+    });
     const bathWindow = { u0: -3.6, u1: -1.6, v0: 4.6, v1: 6.1, glass: true };
     const terraceDoor = { u0: 1.0, u1: 4.6, v0: FF2, v1: 6.45, glass: true };   // opens onto the terrace only
     const ufEast = { axis: 'x', outer: UF.x1, inward: -1, u: [UF.z0, UF.z1], v: [FF2, TOP], group: 'uf-east', layers: ufLayers, cap: true, openings: [bathWindow, terraceDoor], coreTrim: [0.06, 0.06] };
@@ -840,13 +853,23 @@
     wall(parts, ufWest);
     surround(parts, ufWest, westWindow, Object.assign({ sill: { h: 0.08, mat: 'steel-grey' } }, ufFrame));
 
-    // Roof: a flat slab inside a crisp stone cornice.
-    parts.push(box([UF.x0 + 0.3, TOP, UF.z0 + 0.3], [UF.x1 - 0.3, TOP + 0.22, UF.z1 - 0.3], 'graphite', 'roof'));
-    const cornice = { bevel: 0.012 };
-    parts.push(box([UF.x0 - 0.18, TOP, UF.z1 - 0.3], [UF.x1 + 0.18, TOP + 0.34, UF.z1 + 0.18], 'limestone-light', 'roof', cornice));
-    parts.push(box([UF.x0 - 0.18, TOP, UF.z0 - 0.18], [UF.x1 + 0.18, TOP + 0.34, UF.z0 + 0.3], 'limestone-light', 'roof', cornice));
-    parts.push(box([UF.x0 - 0.18, TOP, UF.z0 + 0.3], [UF.x0 + 0.3, TOP + 0.34, UF.z1 - 0.3], 'limestone-light', 'roof', cornice));
-    parts.push(box([UF.x1 - 0.3, TOP, UF.z0 + 0.3], [UF.x1 + 0.18, TOP + 0.34, UF.z1 - 0.3], 'limestone-light', 'roof', cornice));
+    // Roof: one crisp slab the size of the frame, its sides coming down to the belt; a warm
+    // walnut ceiling with a line of light before the glass; a skylight over the stair.
+    {
+      const x0 = UF.x0 - 0.04, x1 = UF.x1 + 0.04, z0 = UF.z0 - 0.04, z1 = FRAME + 0.04, H = TOP + 0.3, edge = { bevel: 0.012 };
+      parts.push(box([UF.x0 + 0.3, TOP, UF.z0 + 0.3], [UF.x1 - 0.3, TOP + 0.2, UF.z1 - 0.3], 'graphite', 'roof'));
+      parts.push(box([x0, TOP, UF.z1 - 0.3], [x1, H, z1], 'limestone-light', 'roof', edge));
+      parts.push(box([x0, TOP, z0], [x1, H, UF.z0 + 0.3], 'limestone-light', 'roof', edge));
+      parts.push(box([x0, TOP, UF.z0 + 0.3], [UF.x0 + 0.3, H, UF.z1 - 0.3], 'limestone-light', 'roof', edge));
+      parts.push(box([UF.x1 - 0.3, TOP, UF.z0 + 0.3], [x1, H, UF.z1 - 0.3], 'limestone-light', 'roof', edge));
+      [[x0, UF.x0 + 0.24], [UF.x1 - 0.24, x1]].forEach(([a, c]) => parts.push(box([a, FF2 + 0.06, UF.z1 + 0.001], [c, TOP, z1], 'limestone-light', 'roof', edge)));
+      parts.push(box([UF.x0 + 0.24, TOP - 0.03, UF.z1 + 0.001], [UF.x1 - 0.24, TOP, FRAME - 0.12], 'walnut', 'roof'));
+      parts.push(box([UF.x0 + 0.4, TOP - 0.042, UF.z1 + 0.5], [UF.x1 - 0.4, TOP - 0.03, UF.z1 + 0.54], 'lamp', 'roof'));
+      const sky = { x0: -6.4, x1: -3.9, z0: -2.3, z1: 2.9 };
+      [[sky.x0, sky.x1, sky.z0, sky.z0 + 0.08], [sky.x0, sky.x1, sky.z1 - 0.08, sky.z1], [sky.x0, sky.x0 + 0.08, sky.z0 + 0.08, sky.z1 - 0.08], [sky.x1 - 0.08, sky.x1, sky.z0 + 0.08, sky.z1 - 0.08]]
+        .forEach(([a, c, d, e]) => parts.push(box([a, TOP + 0.2, d], [c, TOP + 0.42, e], 'metal-dark', 'roof')));
+      parts.push(box([sky.x0 + 0.08, TOP + 0.36, sky.z0 + 0.08], [sky.x1 - 0.08, TOP + 0.38, sky.z1 - 0.08], 'glass', 'roof'));
+    }
 
     // ---- upper floor interior ----------------------------------------------------------------
     const ufIn = { x0: UF.x0 + 0.26, x1: UF.x1 - 0.26, z0: UF.z0 + 0.26, z1: UF.z1 - 0.26 };
@@ -901,14 +924,33 @@
     const wf = bz0 + 0.036;   // face of the stone wall
     // Floating vanity: a thick stone counter, two stone bowls, timber drawers.
     parts.push(box([0.3, 4.55, wf], [2.9, 4.61, -4.15], 'calacatta-nova', 'uf-interior', { bevel: 0.006, object: 'bath-counter', photo: { src: C10, plane: 'y', offset: [0.15, 0.9] } }));
-    parts.push(box([0.4, 4.17, wf], [2.8, 4.55, -4.2], 'wood', 'uf-interior', { bevel: 0.006 }));
+    parts.push(box([0.4, 4.17, wf], [2.8, 4.55, -4.2], 'walnut', 'uf-interior', { bevel: 0.006 }));
+    const uput = (x, z, yaw, make, y = FF2 + 0.02) => kit.put('uf-interior', [x, y, z], yaw, make);
+    uput(0, 0, 0, k => k.flute({ plane: 'z', at: -4.2, normal: 1, a: [0.41, 2.79], b: [4.18, 4.54], pitch: 0.05, depth: 0.014 }, 'walnut'), 0);
+    // Two turned bowls, taps out of the wall, two round mirrors with light behind them.
     [0.95, 2.25].forEach(x => {
-      cyl(parts, [x, 4.61, -4.43], 0.15, 0.13, 'ceramic', 'uf-interior', { radiusTop: 0.21 });
-      cyl(parts, [x, 4.742, -4.43], 0.18, 0.002, 'basin', 'uf-interior');
-      parts.push({ kind: 'beam', from: [x, 4.88, wf], to: [x, 4.88, wf + 0.18], width: 0.022, height: 0.022, mat: 'metal', group: 'uf-interior' });
+      uput(x, -4.42, 0, k => {
+        k.lathe([0, 0, 0], [[0, 0], [0.12, 0], [0.17, 0.03], [0.215, 0.11], [0.22, 0.135], [0.205, 0.137], [0.19, 0.11], [0.13, 0.045], [0, 0.035]], 'ceramic', 56);
+        k.tube([[0, 0.3, wf + 4.42], [0, 0.3, wf + 4.54], [0, 0.29, wf + 4.6], [0, 0.23, wf + 4.61]], 0.011, 'bronze', { smooth: 14 });
+        k.tube([[0.12, 0.3, wf + 4.42], [0.12, 0.3, wf + 4.47]], 0.018, 'bronze');
+      }, 4.61);
+      uput(x, wf, 0, k => {
+        k.pad([0, 0, 0], { w: 0.86, d: 0.86, round: true, seg: 72 }, 0.012, 0.004, 0, 'lamp', [{ pitch: Q }]);
+        k.pad([0, 0, 0], { w: 0.82, d: 0.82, round: true, seg: 72 }, 0.016, 0.004, 0, 'mirror', [{ pitch: Q }, { move: [0, 0, 0.016] }]);
+      }, 5.42);
     });
-    parts.push(box([0.4, 4.85, wf - 0.004], [2.8, 6.0, wf + 0.002], 'lamp', 'uf-interior'));
-    parts.push(box([0.45, 4.9, wf + 0.002], [2.75, 5.95, wf + 0.014], 'mirror', 'uf-interior'));
+    uput(1.4, -4.44, 0, k => { k.vase([0, 0, 0], 0.2, 0.05, 'clay', 'bottle'); k.pad([0.17, 0, 0.05], { w: 0.08, d: 0.08, round: true }, 0.1, 0.01, 0, 'concrete'); }, 4.61);
+    // A free-standing bath by the window, its tap from the floor; a stool with towels; the WC.
+    uput(2.2, -2.15, 0, k => {
+      k.form([0, 0, 0], { w: 0.82, d: 1.72, corner: 0.39 }, [[0.41, 0], [0.13, 0], [0.11, 0.015], [0.05, 0.28], [0.005, 0.54], [0, 0.57], [0.006, 0.582], [0.024, 0.585], [0.036, 0.57], [0.06, 0.45], [0.11, 0.2], [0.16, 0.14], [0.41, 0.125]], 'ceramic');
+      k.tube([[-0.5, 0, 0.35], [-0.5, 0.86, 0.35], [-0.47, 0.95, 0.35], [-0.38, 0.97, 0.35], [-0.27, 0.95, 0.35], [-0.24, 0.88, 0.35]], 0.014, 'bronze', { smooth: 24 });
+      k.lathe([-0.5, 0, 0.35], [[0, 0], [0.05, 0], [0.05, 0.012], [0, 0.014]], 'bronze', 28);
+    });
+    uput(1.3, -1.35, 0.3, k => { k.pebbleTable(0.36, 0.34, 0.42, 'oak', true); [0, 1].forEach(i => k.rbox([-0.13, 0.42 + i * 0.055, -0.1], [0.13, 0.475 + i * 0.055, 0.1], 0.025, i ? 'clay' : 'sheet')); });
+    uput(-0.93, -2.42, Q, k => {
+      k.form([0, 0.16, 0.3], { w: 0.37, d: 0.54, corner: 0.17 }, [[0.185, 0], [0.07, 0], [0.03, 0.06], [0, 0.2], [0.004, 0.235], [0.02, 0.245], [0.185, 0.25]], 'ceramic');
+      k.rbox([-0.12, 0.92, 0], [0.12, 1.06, 0.012], 0.004, 'bronze');
+    });
     // Walk-in shower: a Calacatta Nova panel, a glass screen, a rain head.
     clad(parts, {
       plane: 'x', at: -0.93, normal: 1, depth: 0.036, a: [wf, -3.0], b: [FF2 + 0.02, 6.3], module: [(-3.0 - wf) / 2, (6.3 - FF2 - 0.02) / 2],
@@ -930,61 +972,7 @@
     // dressing room along the north wall, a reading corner by the west
     // window, a study and a small lounge on the south side.
     const F2 = FF2 + 0.02, U = 'uf-interior';
-    const urbox = (min, max, r, mat) => rbox(min, max, r, mat, U);
-    const ulathe = (base, profile, mat, segments) => lathe(base, profile, mat, U, segments || 40);
-    const ubeam = (from, to, w, mat) => beam(from, to, w, mat, U);
-    const uvase = (x, y, z, h, w) => ulathe([x, y, z], [[0, 0], [w * 0.7, 0], [w, h * 0.35], [w * 0.85, h * 0.75], [w * 0.4, h * 0.95], [w * 0.45, h], [0, h]], 'ceramic');
-    const ubranches = (x, y, z, h, seed) => {
-      for (let k = 0; k < 5; k++) {
-        const a = seed + k * 1.3, l = h * (0.7 + ((k * 37) % 10) / 30);
-        const tip = [x + Math.cos(a) * l * 0.35, y + l, z + Math.sin(a) * l * 0.35];
-        ubeam([x, y, z], tip, 0.007, 'wood-dark');
-        ubeam(tip, [tip[0] + Math.cos(a + 0.8) * 0.12, tip[1] + 0.06, tip[2] + Math.sin(a + 0.8) * 0.12], 0.005, 'wood-dark');
-      }
-    };
-    const tableLamp = (x, y, z) => {
-      ulathe([x, y, z], [[0, 0], [0.07, 0], [0.09, 0.08], [0.07, 0.2], [0.02, 0.24], [0, 0.24]], 'ceramic');
-      ulathe([x, y + 0.24, z], [[0, 0], [0.15, 0], [0.12, 0.2], [0, 0.2]], 'shade');
-    };
-    const floorLamp = (x, y, z) => {
-      ulathe([x, y, z], [[0, 0], [0.16, 0], [0.16, 0.012], [0.03, 0.026], [0, 0.026]], 'metal-dark');
-      ubeam([x, y + 0.02, z], [x, y + 1.32, z], 0.016, 'metal-dark');
-      ulathe([x, y + 1.3, z], [[0, 0], [0.2, 0], [0.19, 0.3], [0, 0.3]], 'shade');
-    };
-    // A sofa with its back on the +x side, facing -x.
-    const sofa = (y, x0, x1, z0, z1, seats) => {
-      const arm = 0.24, inner = (z1 - z0 - 2 * arm) / seats;
-      urbox([x0 + 0.14, y, z0 + 0.15], [x1 - 0.15, y + 0.06, z1 - 0.15], 0.01, 'wood-dark');
-      urbox([x0, y + 0.06, z0], [x1, y + 0.27, z1], 0.05, 'fabric');
-      for (let k = 0; k < seats; k++) {
-        const a = z0 + arm + k * inner + 0.005, b = a + inner - 0.01;
-        urbox([x0 + 0.01, y + 0.25, a], [x1 - 0.28, y + 0.4, b], 0.065, 'fabric-light');
-        urbox([x1 - 0.44, y + 0.36, a + 0.01], [x1 - 0.2, y + 0.84, b - 0.01], 0.1, 'fabric-light');
-      }
-      urbox([x1 - 0.28, y + 0.25, z0], [x1, y + 0.7, z1], 0.07, 'fabric');
-      [[z0, z0 + arm], [z1 - arm, z1]].forEach(([a, b]) => urbox([x0, y + 0.25, a], [x1, y + 0.55, b], 0.08, 'fabric'));
-      urbox([x1 - 0.56, y + 0.4, z0 + arm + 0.1], [x1 - 0.4, y + 0.8, z0 + arm + 0.52], 0.07, 'decor');
-    };
-    const uchair = (cx, cz, facing) => {
-      const back = cz - facing * 0.22;
-      [[-0.2, -0.2], [0.2, -0.2], [0.2, 0.2], [-0.2, 0.2]].forEach(([dx, dz]) => ubeam([cx + dx, F2, cz + dz], [cx + dx * 0.95, F2 + 0.43, cz + dz * 0.95], 0.028, 'wood'));
-      urbox([cx - 0.23, F2 + 0.42, cz - 0.23], [cx + 0.23, F2 + 0.48, cz + 0.23], 0.025, 'fabric-light');
-      const [z0, z1] = zr(back, back + facing * 0.045);
-      urbox([cx - 0.22, F2 + 0.6, z0], [cx + 0.22, F2 + 0.86, z1], 0.02, 'wood');
-      [-0.2, 0.2].forEach(dx => ubeam([cx + dx, F2 + 0.43, back + facing * 0.02], [cx + dx, F2 + 0.62, back + facing * 0.02], 0.026, 'wood'));
-    };
-    const uarmchair = (cx, cz, facing) => {
-      const Z = (a, b) => zr(cz + facing * a, cz + facing * b);
-      const [p0, p1] = Z(-0.34, 0.34);
-      urbox([cx - 0.34, F2, p0], [cx + 0.34, F2 + 0.05, p1], 0.01, 'wood-dark');
-      const [b0, b1] = Z(-0.4, 0.4);
-      urbox([cx - 0.41, F2 + 0.05, b0], [cx + 0.41, F2 + 0.34, b1], 0.06, 'fabric');
-      const [s0, s1] = Z(-0.24, 0.38);
-      urbox([cx - 0.3, F2 + 0.32, s0], [cx + 0.3, F2 + 0.45, s1], 0.055, 'fabric-light');
-      const [k0, k1] = Z(-0.4, -0.2);
-      urbox([cx - 0.41, F2 + 0.32, k0], [cx + 0.41, F2 + 0.8, k1], 0.08, 'fabric');
-      [-1, 1].forEach(sx => urbox([cx + (sx < 0 ? -0.41 : 0.29), F2 + 0.32, b0], [cx + (sx < 0 ? -0.29 : 0.41), F2 + 0.6, b1], 0.055, 'fabric'));
-    };
+    const urbox = (min, max, r, mat) => parts.push({ kind: 'rbox', min, max, radius: Math.min(r, ...[0, 1, 2].map(i => (max[i] - min[i]) / 2)), mat, group: U });
 
     // The bedroom's partition (a door by the bathroom's door).
     wall(parts, { axis: 'x', outer: -1.07, inward: 1, u: [-0.8, ufIn.z1], v: [FF2, TOP], group: U, cap: true,
@@ -1006,58 +994,69 @@
         : { src: 'panda-P0471514', rotate: 90, scale: 0.93, offset: [0, 0] }));
       clad(parts, spec);
     }
-    parts.push(box([-0.93, 4.6, 5.96], [2.6, 4.66, 6.3], 'limestone-light', U, { bevel: 0.006, object: 'bedroom-sill' }));
-    {
-      const x0 = -0.894, x1 = 1.25, z0 = 2.0, z1 = 3.85;
-      urbox([-0.6, F2, 1.0], [2.4, F2 + 0.012, 4.85], 0.005, 'rug');
-      urbox([x0 + 0.12, F2, z0 + 0.12], [x1 - 0.12, F2 + 0.08, z1 - 0.12], 0.01, 'wood-dark');
-      urbox([x0 + 0.08, F2 + 0.08, z0], [x1, F2 + 0.32, z1], 0.04, 'fabric');
-      urbox([x0 + 0.12, F2 + 0.32, z0 + 0.04], [x1 - 0.03, F2 + 0.53, z1 - 0.04], 0.06, 'fabric-light');
-      urbox([x0 + 0.62, F2 + 0.5, z0 + 0.01], [x1 + 0.01, F2 + 0.58, z1 - 0.01], 0.04, 'decor');
-      urbox([x1 - 0.48, F2 + 0.58, z0 + 0.0], [x1 + 0.015, F2 + 0.61, z1 - 0.0], 0.012, 'fabric');
-      [[z0 + 0.1, (z0 + z1) / 2 - 0.03], [(z0 + z1) / 2 + 0.03, z1 - 0.1]].forEach(([a, b]) => {
-        urbox([x0 + 0.13, F2 + 0.52, a], [x0 + 0.32, F2 + 0.96, b], 0.08, 'fabric-light');
-        urbox([x0 + 0.3, F2 + 0.52, a + 0.12], [x0 + 0.45, F2 + 0.84, b - 0.12], 0.07, 'decor');
+    parts.push(box([-0.93, 4.6, 5.96], [2.85, 4.66, 6.3], 'limestone-light', U, { bevel: 0.006, object: 'bedroom-sill' }));
+    uput(0.95, 2.93, 0, k => k.pad([0, 0, 0], { w: 3.3, d: 3.75, corner: 0.5 }, RUG, 0.004, 0, 'rug'));
+    uput(-0.892, 2.925, Q, k => {
+      // A long headboard in upright channels of leather; the bed on a walnut platform, made up with a cover, a throw and pillows.
+      for (let i = 0; i < 14; i++) k.rbox([-1.47 + i * 0.21, 0.02, 0], [-1.262 + i * 0.21, 1.12, 0.1], 0.045, 'leather');
+      k.pad([0, 0.07, 1.13], { w: 2.04, d: 2.1, corner: 0.08 }, 0.15, 0.03, 0, 'walnut');
+      k.rbox([-0.85, 0, 0.3], [0.85, 0.07, 1.95], 0.004, 'bronze');
+      k.pad([0, 0.22, 1.12], { w: 1.84, d: 1.98, corner: 0.1 }, 0.27, 0.06, 0.012, 'sheet');
+      k.cover([0, 0.525, 1.42], { w: 1.94, d: 1.44, drop: 0.29, seed: 1 }, 'sheet');
+      k.cover([0, 0.553, 1.935], { w: 2.05, d: 0.56, drop: 0.31, folds: 0.01, seed: 4 }, 'clay');
+      [-0.46, 0.46].forEach((x, i) => {
+        k.pillow([x, 0.62, 0.24], [0.76, 0.2, 0.52], 'sheet', [{ pitch: 1.12 }], i);
+        k.pillow([x * 0.96, 0.6, 0.42], [0.68, 0.18, 0.46], 'boucle-light', [{ pitch: 0.98 }], i + 2);
       });
-      urbox([x0, F2, z0 - 0.12], [x0 + 0.12, F2 + 1.3, z1 + 0.12], 0.045, 'fabric');
-      // Bedside tables and lamps.
-      [[z0 - 0.66, z0 - 0.18], [z1 + 0.18, z1 + 0.66]].forEach(([a, b]) => {
-        urbox([x0, F2 + 0.04, a], [x0 + 0.46, F2 + 0.52, b], 0.015, 'wood-dark');
-        urbox([x0 + 0.03, F2, a + 0.05], [x0 + 0.43, F2 + 0.04, b - 0.05], 0.005, 'wood-dark');
-        tableLamp(x0 + 0.24, F2 + 0.52, (a + b) / 2);
-      });
-      // A bench at the foot of the bed.
-      urbox([x1 + 0.18, F2, z0 + 0.15], [x1 + 0.6, F2 + 0.44, z1 - 0.15], 0.05, 'fabric');
-      // An armchair and a lamp in the window corner, a vase by the terrace door.
-      uarmchair(2.35, 5.55, -1);
-      floorLamp(2.95, F2, 5.95);
-      uvase(2.95, F2, 0.6, 0.62, 0.17);
-      ubranches(2.95, F2 + 0.6, 0.6, 0.9, 2.2);
-      // A low chest of drawers on the partition, an artwork above it.
-      urbox([-0.93, F2 + 0.06, 4.75], [-0.45, F2 + 0.78, 6.1], 0.012, 'wood-dark');
-      [0, 1, 2].forEach(k => urbox([-0.452, F2 + 0.1 + k * 0.226, 4.79], [-0.44, F2 + 0.31 + k * 0.226, 6.06], 0.003, 'wood-dark'));
-      uvase(-0.7, F2 + 0.78, 5.0, 0.3, 0.08);
-      urbox([-0.93, F2 + 1.05, 4.95], [-0.9, F2 + 1.95, 5.9], 0.006, 'decor');
-      urbox([-0.9, F2 + 1.1, 5.0], [-0.885, F2 + 1.9, 5.85], 0.004, 'fabric-light');
-    }
+      k.pillow([0, 0.58, 0.6], [0.8, 0.16, 0.34], 'velvet', [{ pitch: 0.95 }], 6);
+    });
+    [1.62, 4.23].forEach((z, i) => uput(-0.55, z, Q, k => {
+      k.lathe([0, 0, 0], [[0, 0], [0.2, 0], [0.205, 0.01], [0.23, 0.03], [0.235, 0.4], [0.225, 0.41], [0, 0.41]], 'walnut', 48);
+      k.lathe([0, 0.41, 0], [[0, 0], [0.235, 0], [0.243, 0.008], [0.24, 0.022], [0, 0.024]], 'concrete', 48);
+      k.mushroom([0, 0.434, -0.02], 1.15);
+      if (i) k.books([0.05, 0.434, 0.14], 0.3, ['ink']);
+    }));
+    // A bench at the foot, a chair and a lamp in the window corner, a chest under a relief.
+    uput(1.72, 2.925, Q, k => {
+      k.bar([[-0.7, 0.35, 0], [0.7, 0.35, 0]], 0.44, 0.2, 0.09, 'boucle', { cap: 0.1 });
+      [-0.5, 0.5].forEach(x => k.lathe([x, 0, 0], [[0, 0], [0.13, 0], [0.13, 0.26], [0, 0.26]], 'walnut', 40));
+    });
+    uput(2.3, 5.3, Math.PI + 0.5, k => k.barrel('boucle', 'boucle-light'));
+    uput(2.98, 5.72, 0, k => k.floorLamp());
+    uput(1.62, 5.55, 0, k => { k.sideTable(0.46, 0.18); k.vase([0, 0.46, 0], 0.18, 0.06, 'clay', 'round'); });
+    // A low fluted cabinet the whole width of the window, under the stone sill.
+    uput(0, 0, 0, k => {
+      k.rbox([-0.92, F2, 6.0], [2.99, 4.59, 6.236], 0.004, 'cabinet');
+      k.flute({ plane: 'z', at: 6.0, normal: -1, a: [-0.91, 2.98], b: [F2 + 0.06, 4.56], pitch: 0.07, depth: 0.016 }, 'cabinet');
+    }, 0);
+    uput(2.9, 0.55, 0, k => { k.vase([0, 0, 0], 0.66, 0.19, 'concrete', 'round'); k.branches([0, 0.62, 0], 1.0, 2.2); });
+    uput(-0.69, 5.35, Q, k => {
+      k.rbox([-0.62, 0.1, -0.23], [0.62, 0.74, 0.2], 0.012, 'walnut');
+      [0, 1, 2].forEach(i => k.rbox([-0.6, 0.12 + i * 0.205, 0.19], [0.6, 0.315 + i * 0.205, 0.215], 0.006, 'walnut'));
+      [-0.52, 0.52].forEach(x => [-0.16, 0.14].forEach(z => k.tube([[x, 0, z], [x, 0.11, z]], 0.014, 'bronze')));
+      k.vase([-0.4, 0.74, 0], 0.3, 0.09, 'ceramic', 'tall');
+      k.bowl([0.3, 0.74, 0.02], 0.13, 0.06, 'bronze');
+    });
+    uput(-0.93, 5.35, Q, relief(0.8, 0.95, [[-0.1, 0.08, 0.36, 0.5, 'ink', 0.2], [0.12, -0.14, 0.34, 0.3, 'clay', -0.5], [0.12, 0.24, 0.14, 0.14, 'leather']]), F2 + 1.52);
 
     // Dressing room along the north wall: open wardrobes, clothes on rails,
     // folded stacks, a round pouf on a round rug.
     {
       const zb = ufIn.z0, zf = ufIn.z0 + 0.6, xa = -8.1, xb = -3.62, top = F2 + 2.4;
-      parts.push(box([xa, F2 + 0.12, zb], [xb, top - 0.04, zb + 0.03], 'cabinet', U));
-      parts.push(box([xa, top - 0.04, zb], [xb, top, zf], 'cabinet', U));
-      parts.push(box([xa, F2, zb], [xb, F2 + 0.12, zf - 0.04], 'cabinet', U));
+      parts.push(box([xa, F2 + 0.12, zb], [xb, top - 0.04, zb + 0.03], 'walnut', U));
+      parts.push(box([xa, top - 0.04, zb], [xb, top, zf], 'walnut', U));
+      parts.push(box([xa, F2, zb], [xb, F2 + 0.12, zf - 0.04], 'walnut', U));
       const bays = 4, bw = (xb - xa) / bays;
-      for (let k = 0; k <= bays; k++) urbox([xa + k * bw - 0.012, F2, zb], [xa + k * bw + 0.012, top, zf], 0.004, 'cabinet');
-      const tones = ['fabric', 'fabric-light', 'decor', 'rug', 'fabric-light', 'fabric', 'decor'];
+      for (let k = 0; k <= bays; k++) urbox([xa + k * bw - 0.012, F2, zb], [xa + k * bw + 0.012, top, zf], 0.004, 'walnut');
+      for (let k = 0; k < bays; k++) parts.push(box([xa + k * bw + 0.05, top - 0.052, zf - 0.09], [xa + (k + 1) * bw - 0.05, top - 0.04, zf - 0.07], 'lamp', U));
+      const tones = ['boucle', 'ink', 'boucle-light', 'clay', 'linen', 'velvet', 'sheet', 'leather'];
       for (let k = 0; k < bays; k++) {
         const b0 = xa + k * bw + 0.03, b1 = b0 + bw - 0.06;
-        urbox([b0, F2 + 1.95, zb], [b1, F2 + 1.98, zf - 0.02], 0.004, 'cabinet');
+        urbox([b0, F2 + 1.95, zb], [b1, F2 + 1.98, zf - 0.02], 0.004, 'walnut');
         if (k === 3) {
           // Shelves of folded things.
           [0.12, 0.5, 0.88, 1.26, 1.64].forEach((h, i) => {
-            urbox([b0, F2 + h, zb], [b1, F2 + h + 0.025, zf - 0.02], 0.004, 'cabinet');
+            urbox([b0, F2 + h, zb], [b1, F2 + h + 0.025, zf - 0.02], 0.004, 'walnut');
             for (let s = 0; s < 3; s++) {
               const sx = b0 + 0.06 + s * (b1 - b0 - 0.12) / 3;
               urbox([sx, F2 + h + 0.025, zb + 0.08], [sx + 0.28, F2 + h + 0.1 + ((i + s) % 3) * 0.04, zf - 0.08], 0.02, tones[(i + s) % tones.length]);
@@ -1065,7 +1064,7 @@
           });
           continue;
         }
-        ubeam([b0, F2 + 1.86, (zb + zf) / 2], [b1, F2 + 1.86, (zb + zf) / 2], 0.02, 'metal');
+        kit.put(U, [0, 0, 0], 0, q => q.tube([[b0, F2 + 1.86, (zb + zf) / 2], [b1, F2 + 1.86, (zb + zf) / 2]], 0.011, 'bronze'));
         const n = 9, step = (b1 - b0 - 0.1) / n;
         for (let i = 0; i < n; i++) {
           const gx = b0 + 0.05 + i * step, long = (i + k) % 3 !== 0;
@@ -1074,49 +1073,48 @@
         // Shoes below.
         for (let i = 0; i < 4; i++) {
           const sx = b0 + 0.08 + i * (b1 - b0 - 0.16) / 4;
-          urbox([sx, F2 + 0.12, zb + 0.15], [sx + 0.2, F2 + 0.2, zf - 0.12], 0.03, i % 2 ? 'wood-dark' : 'decor');
+          urbox([sx, F2 + 0.12, zb + 0.15], [sx + 0.2, F2 + 0.2, zf - 0.12], 0.03, ['leather', 'ink', 'boucle-light', 'clay'][i]);
         }
       }
       // The pouf stands in the west corner, in line with the daybed along the west wall: the
       // stair arrives at z = STAIR_END between x -6.6 and -5.3, and the way on (west to the
       // reading corner, east to the sofa) stays clear (the owner, 2026-11-08: it stood right
       // in front of the top step).
-      ulathe([-7.68, F2, -3.6], [[0, 0], [0.55, 0], [0.55, 0.01], [0, 0.01]], 'rug', 64);
-      ulathe([-7.68, F2 + 0.01, -3.6], [[0, 0], [0.34, 0], [0.4, 0.07], [0.41, 0.34], [0.36, 0.43], [0, 0.45]], 'fabric', 48);
+      uput(-7.68, -3.6, 0, k => { k.pad([0, 0, 0], { w: 1.15, d: 1.15, round: true }, RUG, 0.004, 0, 'rug-dark'); k.pouf(0.36, 0.42, 'velvet'); });
       // A full-height mirror leaning on the stair's guard side.
-      urbox([-3.6, F2, -3.9], [-3.54, F2 + 1.9, -3.2], 0.02, 'wood-dark');
+      urbox([-3.6, F2, -3.9], [-3.54, F2 + 1.9, -3.2], 0.02, 'walnut');
       urbox([-3.66, F2 + 0.04, -3.86], [-3.6, F2 + 1.86, -3.24], 0.004, 'mirror');
     }
 
-    // Reading corner by the west window: a daybed with cushions, a side
-    // table, a lamp.
-    {
-      const xw = ufIn.x0;
-      urbox([xw + 0.05, F2, -0.75], [xw + 0.9, F2 + 0.3, 2.75], 0.04, 'fabric');
-      urbox([xw + 0.07, F2 + 0.3, -0.73], [xw + 0.88, F2 + 0.43, 2.73], 0.05, 'fabric-light');
-      [[-0.6, 0.5], [0.55, 1.65], [1.7, 2.6]].forEach(([a, b]) => urbox([xw + 0.02, F2 + 0.42, a], [xw + 0.24, F2 + 0.86, b], 0.09, 'fabric-light'));
-      urbox([xw + 0.24, F2 + 0.43, 0.6], [xw + 0.38, F2 + 0.75, 0.98], 0.06, 'decor');
-      ulathe([xw + 0.45, F2, 3.08], [[0, 0], [0.18, 0], [0.18, 0.012], [0.035, 0.03], [0.03, 0.5], [0.22, 0.5], [0.22, 0.53], [0, 0.53]], 'metal-dark');
-      uvase(xw + 0.42, F2 + 0.53, 3.05, 0.2, 0.06);
-      floorLamp(xw + 0.5, F2, -1.2);
-      urbox([xw + 0.95, F2, -0.4], [xw + 1.45, F2 + 0.012, 2.4], 0.005, 'rug');
-    }
+    // Reading corner by the west window: a long daybed with bolsters, a side table, a lamp.
+    uput(ufIn.x0 + 0.5, 1.0, Q, k => {
+      k.rbox([-1.62, 0, -0.34], [1.62, 0.1, 0.34], 0.01, 'walnut');
+      k.pad([0, 0.1, 0], { w: 3.5, d: 0.9, corner: 0.16 }, 0.17, 0.06, 0, 'boucle');
+      k.pad([0, 0.26, 0.02], { w: 3.42, d: 0.84, corner: 0.15 }, 0.15, 0.06, 0.02, 'boucle-light');
+      [-1.52, 1.52].forEach(x => k.bar([[x, 0.52, -0.36], [x, 0.52, 0.36]], 0.22, 0.22, 0.108, 'leather', { cap: 0.05 }));
+      [[-1.05, 'velvet'], [-0.55, 'boucle-light'], [0.05, 'clay'], [0.6, 'boucle-light'], [1.1, 'ink']].forEach(([x, mat], i) => k.pillow([x, 0.6, -0.26], [0.5, 0.17, 0.48], mat, [{ pitch: 1.2 }, { yaw: i % 2 ? 0.12 : -0.1 }], i));
+    });
+    uput(ufIn.x0 + 0.4, 3.12, 0, k => { k.sideTable(0.5, 0.2); k.mushroom([0, 0.5, 0], 1); });
+    uput(ufIn.x0 + 0.45, -1.35, 0, k => k.floorLamp());
+    uput(ufIn.x0 + 1.4, 1.0, 0, k => k.pad([0, 0, 0], { w: 0.8, d: 2.9, corner: 0.3 }, RUG, 0.004, 0, 'rug-dark'));
 
-    // Study under the south-west window: a desk, a chair, books; a tall
+    // Study under the long window: a walnut desk on two drums, a chair, books; a tall
     // bookcase on the west wall.
     {
-      urbox([-7.4, F2 + 0.72, 5.5], [-5.0, F2 + 0.76, 6.16], 0.012, 'wood');
-      [-7.36, -5.12].forEach(x => urbox([x, F2, 5.56], [x + 0.08, F2 + 0.72, 6.1], 0.01, 'wood'));
-      uchair(-6.2, 5.05, 1);
-      tableLamp(-5.35, F2 + 0.76, 5.85);
-      urbox([-7.1, F2 + 0.76, 5.7], [-6.75, F2 + 0.8, 5.98], 0.004, 'decor');
-      urbox([-6.4, F2 + 0.76, 5.62], [-6.0, F2 + 0.775, 5.92], 0.004, 'metal-dark');
+      uput(-6.1, 5.62, 0, k => {
+        [-0.92, 0.92].forEach(x => k.lathe([x, 0, 0], [[0, 0], [0.2, 0], [0.205, 0.01], [0.205, 0.68], [0, 0.68]], 'walnut', 48));
+        k.top([0, 0.68, 0], { w: 2.5, d: 0.76, corner: 0.3 }, 0.045, 'walnut');
+        k.mushroom([0.85, 0.725, 0.05], 1.3);
+        k.books([-0.9, 0.725, 0.02], 0.2, ['clay', 'ink', 'boucle-light']);
+        k.rbox([-0.2, 0.725, -0.2], [0.22, 0.735, 0.08], 0.004, 'ink');
+      });
+      uput(-6.1, 4.98, 0.25, k => k.chair('leather', 'bronze'));
       const xw = ufIn.x0, bz0 = 3.55, bz1 = 5.25;
-      [bz0, bz1 - 0.025].forEach(z => urbox([xw, F2, z], [xw + 0.36, F2 + 2.3, z + 0.025], 0.004, 'wood-dark'));
-      parts.push(box([xw, F2, bz0], [xw + 0.02, F2 + 2.3, bz1], 'wood-dark', U));
-      const bookTones = ['decor', 'fabric', 'fabric-light', 'wood', 'rug', 'decor', 'wood-dark', 'fabric-light'];
+      [bz0, bz1 - 0.025].forEach(z => urbox([xw, F2, z], [xw + 0.36, F2 + 2.3, z + 0.025], 0.004, 'walnut'));
+      parts.push(box([xw, F2, bz0], [xw + 0.02, F2 + 2.3, bz1], 'walnut', U));
+      const bookTones = ['boucle-light', 'ink', 'clay', 'sheet', 'velvet', 'boucle', 'leather', 'sheet'];
       [0.0, 0.45, 0.9, 1.35, 1.8, 2.27].forEach((h, i) => {
-        urbox([xw, F2 + h, bz0], [xw + 0.36, F2 + h + 0.025, bz1], 0.004, 'wood-dark');
+        urbox([xw, F2 + h, bz0], [xw + 0.36, F2 + h + 0.025, bz1], 0.004, 'walnut');
         if (h > 2) return;
         let z = bz0 + 0.06;
         for (let k = 0; z < bz1 - 0.3; k++) {
@@ -1125,40 +1123,27 @@
           urbox([xw + 0.06, F2 + h + 0.025, z], [xw + 0.3, F2 + h + 0.025 + hb, z + t], 0.004, bookTones[(k + i * 2) % bookTones.length]);
           z += t + 0.003;
         }
-        if (i % 2 === 0) uvase(xw + 0.18, F2 + h + 0.025, bz1 - 0.15, 0.2, 0.06);
+        if (i % 2 === 0) uput(xw + 0.18, bz1 - 0.15, 0, q => q.vase([0, 0, 0], 0.2, 0.065, ['ceramic', 'clay', 'concrete'][i / 2], i ? 'round' : 'bottle'), F2 + h + 0.025);
       });
     }
 
-    // Small lounge against the partition: a sofa, a round table, a rug.
-    sofa(F2, -2.05, -1.08, 3.75, 5.95, 2);
-    urbox([-3.45, F2, 3.65], [-1.2, F2 + 0.012, 6.05], 0.005, 'rug');
-    ulathe([-2.75, F2, 4.85], [[0, 0], [0.42, 0], [0.42, 0.012], [0.36, 0.05], [0.36, 0.38], [0.42, 0.38], [0.42, 0.42], [0, 0.42]], 'wood-dark', 56);
-    urbox([-2.92, F2 + 0.42, 4.7], [-2.62, F2 + 0.445, 4.95], 0.004, 'decor');
-    uvase(-2.55, F2 + 0.42, 5.05, 0.22, 0.07);
+    // Small lounge against the partition: a deep sofa, a round table, a rug.
+    uput(-2.3, 4.85, 0, k => k.pad([0, 0, 0], { w: 2.3, d: 2.7, round: true, pebble: 0.05 }, RUG, 0.004, 0, 'rug-dark'));
+    uput(-1.6, 4.85, -Q, k => k.sofa(2.3, 0.98, 2, { pillows: [[-0.72, 'ink'], [0.7, 'clay'], [-0.3, 'boucle-light', 0.4]] }));
+    uput(-2.85, 4.75, 0, k => { k.pebbleTable(0.86, 0.72, 0.34, 'walnut'); k.books([-0.12, 0.34, 0.05], 0.5, ['velvet', 'boucle-light']); k.vase([0.18, 0.34, -0.1], 0.2, 0.07, 'ceramic', 'round'); });
 
     // ---- the roof terrace ------------------------------------------------------------
     {
-      const R = 'gf-roof', y = FF2 + 0.02;
-      const r = (min, max, rad, mat) => rbox(min, max, rad, mat, R);
-      // An outdoor sofa against the east coping, a low round table, two planters.
-      r([5.9, y, -2.6], [6.75, y + 0.06, 0.6], 0.01, 'wood-dark');
-      r([5.75, y + 0.06, -2.75], [6.85, y + 0.3, 0.75], 0.05, 'fabric');
-      [[-2.5, -1.35], [-1.33, -0.18], [-0.16, 0.5]].forEach(([a, b]) => {
-        r([5.77, y + 0.28, a], [6.58, y + 0.42, b], 0.06, 'fabric-light');
-        r([6.42, y + 0.38, a + 0.01], [6.66, y + 0.82, b - 0.01], 0.1, 'fabric-light');
-      });
-      r([6.58, y + 0.28, -2.75], [6.85, y + 0.68, 0.75], 0.07, 'fabric');
-      lathe([4.95, y, -1.0], [[0, 0], [0.5, 0], [0.5, 0.01], [0.42, 0.04], [0.42, 0.34], [0.5, 0.34], [0.5, 0.38], [0, 0.38]], 'limestone-light', R, 56);
-      [[6.4, -4.3], [6.4, 4.2]].forEach(([x, z]) => {
-        lathe([x, y, z], [[0, 0], [0.3, 0], [0.34, 0.6], [0.3, 0.6], [0.28, 0.56], [0, 0.56]], 'ceramic', R, 48);
-        lathe([x, y + 0.56, z], [[0, 0], [0.32, 0], [0.36, 0.25], [0.28, 0.5], [0.1, 0.62], [0, 0.63]], 'decor', R, 32);
-      });
-      // Two lounge chairs on the south side.
-      [[4.2, 3.2], [5.3, 3.2]].forEach(([x, z]) => {
-        r([x - 0.36, y, z - 0.95], [x + 0.36, y + 0.22, z + 0.95], 0.02, 'wood');
-        r([x - 0.33, y + 0.22, z - 0.55], [x + 0.33, y + 0.32, z + 0.92], 0.04, 'fabric-light');
-        parts.push({ kind: 'beam', from: [x, y + 0.3, z - 0.5], to: [x, y + 0.68, z - 0.86], width: 0.62, height: 0.07, mat: 'fabric-light', group: R });
-      });
+      const R = 'gf-roof', y = FF2 + 0.02, on = (x, z, yaw, make) => kit.put(R, [x, y, z], yaw, make);
+      // An outdoor sofa on an oak frame against the east side, a bowl of fire, two loungers, olive trees.
+      on(5.35, -1.0, 0, k => k.pad([0, 0, 0], { w: 2.7, d: 3.3, round: true, pebble: 0.04 }, RUG, 0.004, 0, 'rug-dark'));
+      on(6.28, -1.0, -Q, k => k.sofa(3.3, 0.98, 3, { wood: true, arm: 0.18, pillows: [[-1.15, 'clay'], [1.12, 'velvet'], [0.72, 'boucle-light', 0.4]] }));
+      on(5.0, -1.0, 0, k => k.firePit(0.4));
+      on(4.45, -2.75, 0.6, k => k.barrel());
+      [4.35, 5.55].forEach(x => on(x, 3.0, 0, k => k.lounger()));
+      on(4.95, 2.35, 0, k => k.sideTable(0.36, 0.17));
+      on(6.4, -4.25, 0, k => k.olive(1.95, 0.52, 0.27, 0.5, 'concrete', 3.1));
+      on(6.4, 4.3, 0, k => k.olive(1.75, 0.48, 0.26, 0.48, 'clay', 5.2));
     }
 
     return parts.concat(sectionEnds(parts));
@@ -1166,10 +1151,15 @@
 
   // Warm light sources the renderer adds as point lights.
   const LIGHTS = [
-    { position: [-1.8, 3.0, 4.1], color: '#ffc68c', intensity: 9, distance: 7 },    // entrance niche
-    { position: [5.6, 1.55, 0.85], color: '#ffcf9e', intensity: 3, distance: 5 },   // floor lamp
+    { position: [-1.8, 3.0, 4.1], color: '#ffc68c', intensity: 9, distance: 7, evening: 0.3 },    // entrance niche (`evening`: its share then)
+    { position: [4.35, 2.05, 2.1], color: '#ffcf9e', intensity: 2.2, distance: 5 },   // the lamp over the living room's tables
     { position: [3.8, 2.2, -3.6], color: '#ffd7aa', intensity: 3, distance: 5 },    // kitchen
-    { position: [1.6, 5.8, -3.9], color: '#ffd7aa', intensity: 2.5, distance: 4.5 }, // bathroom mirror
+    { position: [1.6, 5.8, -3.9], color: '#ffd7aa', intensity: 2.5, distance: 4.5, evening: 0.6 }, // bathroom mirror
+    // Lit only in the evening: the rooms behind the windows (2026-12-21).
+    { position: [3.9, 3.0, 2.6], color: '#ffc78e', intensity: 4, distance: 8, night: true },     // living room
+    { position: [-1.2, 5.9, 3.6], color: '#ffc386', intensity: 4, distance: 9, night: true },    // bedroom
+    { position: [-2.4, 2.75, -1.4], color: '#ffc68c', intensity: 4.5, distance: 7, night: true },   // the rings over the table
+    { position: [-5.6, 5.7, 0.6], color: '#ffc68c', intensity: 4, distance: 9, night: true },    // over the stair
   ];
 
   // Grid lines inside (lo, hi) at origin + k*step; lines that would leave a
@@ -1204,6 +1194,10 @@
 
   // Axis-aligned bounds of a part.
   function partBounds(part) {
+    const b = ownBounds(part);
+    return b && part.turns ? Furniture.turnBounds(b, part.turns) : b;
+  }
+  function ownBounds(part) {
     if (part.kind === 'rbox') return { min: part.min, max: part.max };
     if (part.kind === 'lathe') {
       const r = Math.max(...part.profile.map(q => q[0])), h = Math.max(...part.profile.map(q => q[1]));
@@ -1229,7 +1223,7 @@
       const r = Math.max(part.radius, part.radiusTop || 0), [x, y, z] = part.base;
       return { min: [x - r, y, z - r], max: [x + r, y + part.height, z + r] };
     }
-    return null;
+    return Furniture.softBounds(part);
   }
 
   // Joint lines as world-space segments [x1,y1,z1,x2,y2,z2], lifted 3 mm
@@ -1252,7 +1246,7 @@
   }
 
   return {
-    buildHouse, partBounds, jointSegments, claddingSlabs, solidRects,
-    LEVELS: { FF1, SLAB, FF2, TOP }, BASE, STAIR: Object.assign({ end: STAIR_END }, STAIR), LIGHTS,
+    buildHouse, partBounds, turnPoint: Furniture.turnPoint, jointSegments, claddingSlabs, solidRects,
+    LEVELS: { FF1, SLAB, FF2, TOP }, BASE, FRAME, STAIR: Object.assign({ end: STAIR_END }, STAIR), LIGHTS,
   };
 });

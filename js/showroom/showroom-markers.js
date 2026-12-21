@@ -36,9 +36,11 @@ export function createMarkers(layer, { onSelect }) {
   }
 
   // occlusion: (anchor, id) -> boolean. Checked only when asked (the camera
-  // has settled), not on every frame of a transition.
-  function update(camera, width, height, occlusion) {
-    items.forEach(it => {
+  // has settled), not on every frame of a transition; `oneOnly`: just the next marker in turn.
+  let turn = 0;
+  function update(camera, width, height, occlusion, oneOnly) {
+    if (oneOnly) turn = (turn + 1) % (items.length || 1);
+    items.forEach((it, i) => {
       v.set(...it.marker.anchor).project(camera);
       const offscreen = v.z > 1 || v.x < -1.05 || v.x > 1.05 || v.y < -1.05 || v.y > 1.05;
       const x = (v.x * 0.5 + 0.5) * width;
@@ -46,7 +48,7 @@ export function createMarkers(layer, { onSelect }) {
       it.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
       it.el.classList.toggle('is-offscreen', offscreen);
       it.el.tabIndex = offscreen ? -1 : 0;
-      if (occlusion) it.occluded = occlusion(it.marker.anchor, it.marker.id);
+      if (occlusion && (!oneOnly || i === turn)) it.occluded = occlusion(it.marker.anchor, it.marker.id);
       it.el.classList.toggle('is-occluded', it.occluded);
     });
   }

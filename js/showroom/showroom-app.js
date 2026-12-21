@@ -6,6 +6,9 @@
 // resize) -- an idle showroom costs nothing. The first frame waits until
 // the scene is ready (textures painted, shaders compiled); the stone
 // photographs follow one zone at a time, the zone in view first.
+// The arrival (2026-12-21): the house comes together out of its slabs in the
+// dark while the camera swings round it, then the light comes up; a touch
+// hurries it. «Экскурсия по дому» walks through every room by itself.
 import { createShowroomScene } from './showroom-scene.js';
 import { createCameraRig } from './showroom-camera.js';
 import { createMarkers } from './showroom-markers.js';
@@ -51,20 +54,39 @@ function start() {
   let state = State.initialStateFromLocation(location.search, location.hash);
   let size = { width: 1, height: 1 };
   let frame = null;
-  let occlusionDue = true;
+  let occlusionDue = true, glancedAt = 0;
 
-  const markers = createMarkers(doc.getElementById('srMarkers'), { onSelect: id => dispatch({ type: 'selectObject', id }) });
-  const ui = createUI(doc, { Data, dispatch });
+  const markers = createMarkers(doc.getElementById('srMarkers'), { onSelect: id => act({ type: 'selectObject', id }) });
+  const ui = createUI(doc, { Data, dispatch: act });
+  doc.getElementById('srTour').addEventListener('click', () => { if (tour === null) startTour(); else endTour(); });
 
   function renderFrame(now) {
     frame = null;
-    const moving = rig.update(now);
+    watchPace(now);
+    const flying = rig.update(now), changing = view3d.update(now);
+    const moving = flying || changing;
     view3d.render(rig.camera);
-    // Occlusion rays only once the camera settles -- not every frame.
+    // Occlusion rays only once the camera settles -- not every frame. While the house turns slowly
+    // by itself (or by hand) it never settles: then one marker at a time, four a second.
     const check = !moving && occlusionDue;
-    markers.update(rig.camera, size.width, size.height, check ? (anchor, id) => view3d.isOccluded(rig.camera, anchor, id) : null);
+    const glance = !check && flying && !changing && !rig.isMoving() && now - glancedAt > 250;
+    if (glance) glancedAt = now;
+    markers.update(rig.camera, size.width, size.height, check || glance ? (anchor, id) => view3d.isOccluded(rig.camera, anchor, id) : null, glance);
     if (check) occlusionDue = false;
     if (moving) { occlusionDue = true; requestRender(); }
+  }
+  // Frames that keep coming slowly: the picture gives up some of its finery (showroom-stage.js).
+  // Only while something moves on its own, never while photographs are being unpacked.
+  let paceAt = 0, slow = 0, counted = 0;
+  function watchPace(now) {
+    const dt = now - paceAt;
+    paceAt = now;
+    if (dt > 200 || doc.hidden) return;   // a pause, not a frame
+    counted++;
+    slow += dt;
+    if (counted < 40) return;
+    if (slow / counted > 36) view3d.lower();
+    slow = counted = 0;
   }
   function requestRender() {
     if (frame === null) frame = requestAnimationFrame(renderFrame);
@@ -89,6 +111,42 @@ function start() {
     requestRender();
   }
 
+  // ---- the tour ------------------------------------------------------------------
+  const STOP_MS = 5200, FLIGHT_MS = 2100;
+  let tour = null;   // the timer of the next step
+  function tourStep(i) {
+    if (i >= Data.ZONES.length) {
+      endTour();
+      dispatch({ type: 'goOutside' });
+      return;
+    }
+    dispatch({ type: 'goToZone', zone: Data.ZONES[i].id });
+    rig.setDrift(i % 2 ? 0.55 : -0.55);
+    requestRender();
+    tour = setTimeout(() => tourStep(i + 1), FLIGHT_MS + STOP_MS);
+  }
+  function startTour() {
+    revealed();
+    ui.hideHint();
+    ui.setTour(true, FLIGHT_MS + STOP_MS);
+    const here = Data.ZONES.findIndex(z => z.id === state.zone);
+    tourStep(here === Data.ZONES.length - 1 ? 1 : here + 1);
+  }
+  function endTour() {
+    if (tour === null) return;
+    clearTimeout(tour);
+    tour = null;
+    rig.setDrift(0);
+    ui.setTour(false);
+  }
+
+  // What the visitor does ends whatever the page was doing by itself.
+  function act(action) {
+    endTour();
+    rest();
+    dispatch(action);
+  }
+
   function dispatch(action) {
     const prev = state;
     state = State.reduce(state, action);
@@ -103,13 +161,23 @@ function start() {
     view3d.setHighlight(state.selectedObjectId);
     rig.setInsets(layoutInsets());
 
+    if (state.tried !== prev.tried) {
+      Data.OBJECTS.forEach(o => {
+        const id = state.tried[o.id] || null;
+        if (id !== (prev.tried[o.id] || null)) view3d.tryStone(o.id, id ? Data.stoneById(id).image : null, o.anchor).then(requestRender, () => {});
+      });
+    }
+
     // Move the camera when the client went somewhere: a new zone, or a new
     // object to look at. Closing a card leaves the camera where it is.
     if (zoneChanged || (focusChanged && state.selectedObjectId)) {
       const hide = described.zone.hide;
       rig.goTo(fit(described.cameraView), described.zone.orbit, {
-        onMidpoint: zoneChanged ? () => view3d.setHiddenGroups(hide) : null,
-        duration: zoneChanged ? 1300 : 700,
+        // The walls start to leave as the camera sets off, and come back once it is well on its way out.
+        onMidpoint: zoneChanged ? () => view3d.setHiddenGroups(hide, { animate: true }) : null,
+        midpoint: hide.length ? 0.08 : 0.3,
+        swoop: zoneChanged ? 0.16 : 0,
+        duration: zoneChanged ? 2100 : 1000,
       });
     }
     // The address bar follows the zone and the open card, so «Поделиться»
@@ -141,7 +209,7 @@ function start() {
   // Wiring.
   // A press or the wheel on the house mid-flight takes it over (showroom-camera.js interrupt).
   // Caught on the stage on its way down, before the controls see it, so they take this very drag.
-  const takeOver = e => { if (e.target === canvas && rig.isMoving()) { rig.interrupt(); ui.hideHint(); requestRender(); } };
+  const takeOver = e => { if (e.target !== canvas) return; endTour(); rest(); if (rig.isMoving()) { rig.interrupt(); ui.hideHint(); requestRender(); } };
   // iOS Safari pinches the page whatever the viewport says: its own gesture events can be refused.
   ['gesturestart', 'gesturechange'].forEach(type => doc.addEventListener(type, e => e.preventDefault(), { passive: false }));
   stage.addEventListener('pointerdown', takeOver, true);
@@ -151,28 +219,61 @@ function start() {
   window.addEventListener('resize', resize);
   doc.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if (state.contactOpen) dispatch({ type: 'closeContact' });
-    else if (state.panelOpen) dispatch({ type: 'closePanel' });
-    else if (state.selectedObjectId) dispatch({ type: 'closeCard' });
+    if (state.contactOpen) act({ type: 'closeContact' });
+    else if (state.panelOpen) act({ type: 'closePanel' });
+    else if (state.selectedObjectId) act({ type: 'closeCard' });
   });
   // A #zone or #zone/object typed or pasted into the address bar.
   window.addEventListener('hashchange', () => {
     const object = State.objectFromHash(location.hash);
     const zone = State.zoneFromHash(location.hash);
-    if (object) { if (object !== state.selectedObjectId) dispatch({ type: 'selectObject', id: object }); }
-    else if (zone && zone !== state.zone) dispatch({ type: 'goToZone', zone });
-    else if (zone && state.selectedObjectId) dispatch({ type: 'closeCard' });
+    if (object) { if (object !== state.selectedObjectId) act({ type: 'selectObject', id: object }); }
+    else if (zone && zone !== state.zone) act({ type: 'goToZone', zone });
+    else if (zone && state.selectedObjectId) act({ type: 'closeCard' });
   });
+
+  // The light comes up and the page's own words with it: at the end of the arrival, or at a touch.
+  let arrivalTimer = null, restTimer = null;
+  function revealed(byItself) {
+    if (arrivalTimer === null) return;
+    clearTimeout(arrivalTimer);
+    arrivalTimer = null;
+    view3d.hurry();
+    view3d.lightUp(byItself ? 1900 : 900);
+    doc.body.classList.remove('is-arriving');
+    ui.showHint();
+    // Untouched, the house goes on turning a little, then stands still (nothing is drawn any more).
+    if (byItself && state.zone === 'exterior' && !state.selectedObjectId) {
+      rig.setDrift(-0.35);
+      restTimer = setTimeout(rest, 24000);
+    }
+    requestRender();
+  }
+  function rest() {
+    revealed();
+    if (restTimer === null) return;
+    clearTimeout(restTimer);
+    restTimer = null;
+    if (tour === null) rig.setDrift(0);
+  }
 
   // First frame: the arrival zone -- or, entering from the configurator,
   // the product's object with its card open -- then a gentle approach
-  // from further out.
+  // from further out, while the house comes together.
   const initial = State.describe(state);
   view3d.setHiddenGroups(initial.zone.hide);
   resize();
   const arrival = fit(initial.cameraView);
+  // From further out, low over the floor and well round to the side.
+  const outside = state.zone === 'exterior' && !state.selectedObjectId;
+  const turned = outside ? -1.15 : -0.35, back = outside ? 1.5 : 1.35;
+  const away = arrival.position.map((p, i) => p - arrival.target[i]);
   const intro = {
-    position: arrival.position.map((p, i) => arrival.target[i] + (p - arrival.target[i]) * 1.35),
+    position: [
+      arrival.target[0] + (away[0] * Math.cos(turned) + away[2] * Math.sin(turned)) * back,
+      arrival.target[1] + away[1] * (outside ? 0.7 : back),
+      arrival.target[2] + (away[2] * Math.cos(turned) - away[0] * Math.sin(turned)) * back,
+    ],
     target: arrival.target,
   };
   rig.jumpTo(reducedMotion ? arrival : intro, initial.zone.orbit);
@@ -180,16 +281,27 @@ function start() {
   markers.setMarkers(initial.markers);
   markers.setSelected(state.selectedObjectId);
   view3d.setHighlight(state.selectedObjectId);
+  // The whole show once a visit, outside; a room, or the second time -- a short one.
+  const SEEN_KEY = 'sayan-showroom-seen';
+  let seen = false;
+  try { seen = sessionStorage.getItem(SEEN_KEY) === '1'; sessionStorage.setItem(SEEN_KEY, '1'); } catch (e) { /* no storage */ }
+  const pace = outside && !seen ? 1 : 0.42;
   view3d.ready.then(() => {
+    let length = 0;
+    if (!reducedMotion) {
+      doc.body.classList.add('is-arriving');
+      length = view3d.arrive(initial.zone.hide, pace);
+      rig.goTo(arrival, initial.zone.orbit, { duration: length + 900 });
+      arrivalTimer = setTimeout(() => revealed(true), length - 500 * pace);
+    }
     requestRender();
     requestAnimationFrame(() => {
       doc.getElementById('srLoading').classList.add('is-done');
-      if (!reducedMotion) rig.goTo(arrival, initial.zone.orbit, { duration: 1800 });
       // The house is up; now the stone photographs, in the background.
       photosStarted = true;
-      const arrived = new Promise(resolve => setTimeout(resolve, reducedMotion ? 0 : 1800));
-      Promise.all([loadZonePhotos(state.zone, true), arrived]).then(preloadOtherZones);
-      ui.showHint();
+      const arrived = new Promise(resolve => setTimeout(resolve, length ? length + 900 : 0));
+      arrived.then(() => loadZonePhotos(state.zone, true)).then(preloadOtherZones);
+      if (reducedMotion) ui.showHint();
       requestRender();
     });
   }, () => showFallback('error'));

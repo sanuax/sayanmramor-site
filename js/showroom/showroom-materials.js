@@ -23,10 +23,9 @@
 // role (+ photo); objects that can be highlighted get their own clone (see
 // forObject) so highlighting one never tints the others.
 //
-// The house is shown as an architectural model (2026-11-08): what is not a
-// showroom object and not one of the stones above -- walls, furniture,
-// fabrics, metal, the plinth outside -- takes the model's own quiet
-// palette (MODEL); a showroom object keeps its real material.
+// Walls, slabs and the plinth outside, where they are not a showroom object,
+// take the house's own quiet palette (MODEL); everything else keeps its real
+// material -- the furniture too, since 2026-12-21.
 import * as THREE from '../../vendor/three/three.module.js';
 
 // ---- painters ----------------------------------------------------------------
@@ -137,12 +136,20 @@ function oakPixels(w, h, y0 = 0, y1 = h) {
 
 // Small colour maps for the non-stone roles.
 function detailPixels(kind, size) {
-  const rand = rng({ speckle: 41, wood: 53 }[kind]);
+  const rand = rng({ speckle: 41, wood: 53, boucle: 67, weave: 71 }[kind]);
   const n1 = lattice(4, rand), n2 = lattice(16, rand), n3 = lattice(64, rand);
   const fbm = (u, v) => n1(u * 4, v * 4) * 0.55 + n2(u * 16, v * 16) * 0.3 + n3(u * 64, v * 64) * 0.15;
   const tone = (d, warm) => [236 + d * 26, 236 + d * (26 - warm * 4), 236 + d * (26 - warm * 10)].map(clamp255);
   return paintPixels(size, (u, v) => {
     if (kind === 'speckle') return tone((n3(u * 64, v * 64) - 0.5) * 0.5 + (n1(u * 4, v * 4) - 0.5) * 0.2, 0.3);
+    if (kind === 'boucle') {   // curled loops of yarn: the ridges of two noises, light over a shaded ground
+      const p = Math.abs(n3(u * 64, v * 64) - 0.5) * 2, q = Math.abs(n2(u * 32, v * 32) - 0.5) * 2;
+      return tone(0.5 - Math.pow(p, 0.7) * 2.6 - q * 0.9, 0.5);
+    }
+    if (kind === 'weave') {
+      const x = Math.sin(u * Math.PI * 32), y = Math.sin(v * Math.PI * 32), over = Math.sin(u * Math.PI * 16) * Math.sin(v * Math.PI * 16) > 0 ? Math.abs(x) : Math.abs(y);
+      return tone(over * 1.5 - 1.6 + (n3(u * 64, v * 64) - 0.5) * 1.2, 0.5);
+    }
     if (kind === 'wood') {
       const g = n2(u * 2, v * 40) * 0.6 + n3(u * 4, v * 64) * 0.4;
       return tone((g - 0.5) * 0.55 + Math.sin((v * 90 + n1(u * 4, v * 4) * 6)) * 0.05, 1.4);
@@ -265,9 +272,9 @@ function nextFrame() {
 // used when a surface has no slab of its own; `bump` uses the photo's
 // grain as relief.
 const ROLES = {
-  limestone:          ['#e0d2b8', 0.86, { limestone: true, tint: 0.07 }],
-  'limestone-light':  ['#e8ddc8', 0.7, { limestone: true, tint: 0.04 }],
-  paving:             ['#d4c6ac', 0.9, { limestone: true, tint: 0.06 }],
+  limestone:          ['#efe6d6', 0.86, { limestone: true, tint: 0.07 }],
+  'limestone-light':  ['#f3ebdc', 0.7, { limestone: true, tint: 0.04 }],
+  paving:             ['#ddd2bd', 0.9, { limestone: true, tint: 0.06 }],
   'wood-floor':       ['#cbad8b', 0.58, { oak: true, tint: 0.06 }],
   'steel-grey':       ['#404443', 0.82, { photo: true, tile: 'steel-grey-00933', bump: 1.2, tint: 0.035 }],
   'steel-grey-honed': ['#404443', 0.48, { photo: true, tile: 'steel-grey-00933', bump: 0.3, clearcoat: 0.12, tint: 0.025 }],
@@ -285,53 +292,53 @@ const ROLES = {
   grout:              ['#3a3530', 0.95, {}],
   plaster:            ['#ebe6dd', 0.95, {}],
   decor:              ['#e9dfcf', 0.9, {}],
-  wood:               ['#9a7453', 0.58, { detail: 'wood', tint: 0.04 }],
-  'wood-dark':        ['#5d4332', 0.55, { detail: 'wood', tint: 0.03 }],
-  cabinet:            ['#3c3935', 0.62, {}],
-  fabric:             ['#9d9487', 0.97, {}],
-  'fabric-light':     ['#cdc4b5', 0.97, {}],
-  rug:                ['#857c70', 1, { detail: 'speckle' }],
-  shade:              ['#f1e8d8', 0.9, { emissive: '#ffcf9a', emissiveIntensity: 0.6 }],
-  metal:              ['#2c2b29', 0.38, { metalness: 0.75 }],
-  steel:              ['#c4c4c1', 0.3, { metalness: 0.95 }],
-  'hob-ring':         ['#46464a', 0.45, {}],
-  'metal-dark':       ['#2f3031', 0.32, { metalness: 0.7 }],
-  'glass-black':      ['#0d0d0e', 0.08, { clearcoat: 1 }],
-  ceramic:            ['#f2efe9', 0.18, { clearcoat: 0.5 }],
-  basin:              ['#8f8a83', 0.3, {}],
-  mirror:             ['#b9c1c6', 0.1, { metalness: 0.9 }],
+  // What the rooms are furnished with (2026-12-21): walnut and oak with their grain, looped and woven
+  // wool, cognac leather, olive velvet, a little terracotta, dark bronze -- quiet next to the stone, never one cream.
+  oak:                ['#c39a6c', 0.6, { oak: true }],
+  walnut:             ['#7a6656', 0.5, { oak: true }],
+  cabinet:            ['#d6ccbc', 0.5, {}],
+  boucle:             ['#d9cbb4', 1, { detail: 'boucle', relief: 1.6 }],
+  'boucle-light':     ['#f3ead9', 1, { detail: 'boucle', relief: 1.6 }],
+  linen:              ['#f1e9dc', 1, { detail: 'weave', relief: 1, sides: true }],
+  sheet:              ['#f6f1e8', 0.95, { detail: 'weave', relief: 0.6 }],
+  velvet:             ['#666a52', 0.8, {}],
+  leather:            ['#8f674c', 0.46, {}],
+  clay:               ['#a8745c', 0.9, { detail: 'weave', relief: 1 }],
+  ink:                ['#38464c', 0.85, {}],
+  rug:                ['#d5c7ad', 1, { detail: 'boucle', relief: 2 }],
+  'rug-dark':         ['#a3937b', 1, { detail: 'boucle', relief: 2 }],
+  concrete:           ['#55504a', 0.55, { limestone: true }],
+  earth:              ['#4a3b2e', 1, {}],
+  leaf:               ['#77855a', 0.75, { sides: true }],
+  blade:              ['#8b9364', 0.85, { sides: true }],
+  twig:               ['#6d5a47', 0.9, {}],
+  flame:              ['#000000', 1, { emissive: '#ff9a3d', emissiveIntensity: 2.6 }],
+  shade:              ['#f6ecd9', 0.9, { emissive: '#ffcf9a', emissiveIntensity: 0.7 }],
+  bronze:             ['#6e5335', 0.34, { metalness: 0.85 }],
+  metal:              ['#8f7450', 0.3, { metalness: 0.85 }],
+  'metal-dark':       ['#38322c', 0.42, { metalness: 0.6 }],
+  steel:              ['#c9c8c4', 0.3, { metalness: 0.9 }],
+  'hob-ring':         ['#4d4740', 0.5, {}],
+  'glass-black':      ['#141312', 0.08, { clearcoat: 1 }],
+  ceramic:            ['#f4efe6', 0.24, { clearcoat: 0.4 }],
+  basin:              ['#d9d2c6', 0.3, {}],
+  mirror:             ['#e8ecec', 0.04, { metalness: 1 }],
   lamp:               ['#000000', 1, { emissive: '#ffd9a6', emissiveIntensity: 2.4 }],
 };
 
-// The model's palette: warm cream, sand and taupe, matt. [colour, roughness, extra]
+// The house itself where it is not a showroom object: plaster, the cut edges, the slabs, the plinth. [colour, roughness]
 const MODEL = {
-  plaster:        ['#ece3d4', 0.95],
+  plaster:        ['#ebe3d6', 0.95],
   poche:          ['#f2ebdf', 0.95],
-  grout:          ['#d9cdb9', 0.95],
-  graphite:       ['#dacfbb', 0.92],
-  wood:           ['#d8c5a7', 0.8],
-  'wood-dark':    ['#cbb697', 0.8],
-  'wood-floor':   ['#ddcdb2', 0.85],
-  cabinet:        ['#e7ddcc', 0.75],
-  fabric:         ['#ddd0ba', 1],
-  'fabric-light': ['#ece3d3', 1],
-  rug:            ['#d4c5ac', 1],
-  decor:          ['#f0e8da', 0.9],
-  metal:          ['#b5a994', 0.5, { metalness: 0.3 }],
-  'metal-dark':   ['#a1957f', 0.55, { metalness: 0.25 }],
-  steel:          ['#d4cdc1', 0.35, { metalness: 0.6 }],
-  'hob-ring':     ['#4d4740', 0.5],
-  'glass-black':  ['#2d2925', 0.12, { clearcoat: 0.6 }],
-  ceramic:        ['#f6f1e8', 0.3],
-  basin:          ['#ddd4c5', 0.4],
-  mirror:         ['#e4ddd2', 0.18, { metalness: 0.35 }],
-  shade:          ['#f4ecdd', 0.9, { emissive: '#ffd9a8', emissiveIntensity: 0.5 }],
-  'steel-grey':   ['#cfc1a8', 0.9],
-  base:           ['#e2d6c2', 0.95],
+  grout:          ['#cdc1ad', 0.95],
+  graphite:       ['#9b9285', 0.92],
+  decor:          ['#ece2d1', 0.9],
+  'steel-grey':   ['#756f66', 0.85],
+  base:           ['#4b4742', 0.5],   // dark honed stone, the light house stands out on it
 };
 
 // How many metres one tile of each detail map covers.
-const DETAIL_SIZE = { speckle: 0.5, wood: 1.2 };
+const DETAIL_SIZE = { speckle: 0.5, wood: 1.2, boucle: 0.34, weave: 0.16 };
 // Pixels per tile, where a map needs more than the usual 256.
 const DETAIL_PX = {};
 const LIMESTONE_SIZE = 4;   // metres covered by one limestone image
@@ -549,16 +556,6 @@ export function createMaterials({ Photos, anisotropy = 4, onChange, upload } = {
   }
 
   function build(role, photoKey, real) {
-    // Not a showroom object: the model's palette, no texture.
-    if (!real && MODEL[role]) {
-      const [color, roughness, extra = {}] = MODEL[role];
-      const params = { color, roughness, metalness: extra.metalness || 0, vertexColors: true };
-      if (extra.clearcoat) { params.clearcoat = extra.clearcoat; params.clearcoatRoughness = 0.2; }
-      if (extra.emissive) { params.emissive = extra.emissive; params.emissiveIntensity = extra.emissiveIntensity; }
-      const material = new THREE.MeshPhysicalMaterial(params);
-      material.userData.roleExtra = extra;
-      return material;
-    }
     if (role === 'glass') {
       // Smoky glazing: a dark grey-green tint that mostly reflects the sky.
       return new THREE.MeshPhysicalMaterial({
@@ -574,8 +571,9 @@ export function createMaterials({ Photos, anisotropy = 4, onChange, upload } = {
         envMapIntensity: 1.4, depthWrite: false, side: THREE.DoubleSide, vertexColors: true,
       });
     }
-    const def = ROLES[role] || ROLES.plaster;
-    const [color, roughness, extra] = def;
+    // Not a showroom object: the house's own quiet palette, no texture.
+    const def = (!real && MODEL[role]) || ROLES[role] || ROLES.plaster;
+    const [color, roughness, extra = {}] = def;
     const params = { color, roughness, metalness: extra.metalness || 0, vertexColors: true };
     if (extra.clearcoat) { params.clearcoat = extra.clearcoat; params.clearcoatRoughness = 0.2; }
     if (extra.stone) { params.roughnessMap = grain; params.bumpMap = grain; params.bumpScale = 0.18; }
@@ -583,6 +581,8 @@ export function createMaterials({ Photos, anisotropy = 4, onChange, upload } = {
     if (extra.limestone) { params.map = limestone; params.bumpMap = limestoneRelief; params.bumpScale = 0.9; params.roughnessMap = grain; }
     if (extra.oak) { params.map = oak; params.bumpMap = oak; params.bumpScale = 0.25; }
     if (extra.detail) params.map = detail(extra.detail);
+    if (extra.relief) { params.bumpMap = detail(extra.detail); params.bumpScale = extra.relief; }
+    if (extra.sides) params.side = THREE.DoubleSide;
     if (extra.emissive) { params.emissive = extra.emissive; params.emissiveIntensity = extra.emissiveIntensity; }
     const key = photoKey || extra.tile;
     const withPhoto = extra.photo && key && Photos && Photos.PHOTOS[key];

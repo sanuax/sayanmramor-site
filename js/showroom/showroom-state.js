@@ -17,7 +17,8 @@
   // stoneId: the stone the client arrived with from the configurator (or
   // null). It is context, not a selection: every "Создать изделие" link
   // carries it back, and it survives moving around the house.
-  const INITIAL = Object.freeze({ zone: 'exterior', selectedObjectId: null, panelOpen: false, contactOpen: false, stoneId: null });
+  // tried: the stones tried on pieces of the house, object id -> stone id.
+  const INITIAL = Object.freeze({ zone: 'exterior', selectedObjectId: null, panelOpen: false, contactOpen: false, stoneId: null, tried: Object.freeze({}) });
 
   function initialState(zoneId) {
     return Object.assign({}, INITIAL, Data.zoneById(zoneId) ? { zone: zoneId } : {});
@@ -53,6 +54,17 @@
         if (!object) return state;
         return Object.assign({}, state, { zone: object.zone, selectedObjectId: object.id, panelOpen: false });
       }
+      // A stone tried on a piece; null puts the house's own stone back.
+      case 'tryStone': {
+        const object = Data.objectById(action.objectId);
+        if (!object || (action.stoneId && !Data.stonesFor(object).some(s => s.id === action.stoneId))) return state;
+        if ((state.tried[object.id] || null) === (action.stoneId || null)) return state;
+        const tried = Object.assign({}, state.tried);
+        Data.OBJECTS.filter(o => o === object || (object.suite && o.suite === object.suite)).forEach(o => {
+          if (action.stoneId) tried[o.id] = action.stoneId; else delete tried[o.id];
+        });
+        return Object.assign({}, state, { tried });
+      }
       default:
         return state;
     }
@@ -72,6 +84,7 @@
     let card = null;
     if (object) {
       const product = Data.productByKey(object.productKey);
+      const triedId = state.tried[object.id] || null;
       card = {
         objectId: object.id,
         title: object.title,
@@ -79,8 +92,10 @@
         productLabel: product.label,
         context: 'Натуральный камень · ' + zone.title,
         ctaLabel: 'Создать изделие',   // the arrow is drawn by css/showroom.css (.sr-go)
-        ctaHref: Data.buildConfiguratorUrl(object.productKey, state.stoneId),
+        ctaHref: Data.buildConfiguratorUrl(object.productKey, triedId || state.stoneId),
         categoryHref: product.categoryHref,
+        stone: triedId ? Data.stoneById(triedId) : null,
+        stones: Data.stonesFor(object).map(s => Object.assign({ selected: s.id === triedId }, s)),
       };
     }
     return {
