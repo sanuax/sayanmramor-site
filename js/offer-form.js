@@ -58,6 +58,23 @@
 
   let formCount = 0;
 
+  // A field that is not filled in says so (2026-12-23, from the owner's video on motion): a short
+  // shake of its line, and red until the client types or ticks. No shake with reduced motion.
+  function refuse(field) {
+    field.setAttribute('aria-invalid', 'true');
+    const clear = () => {
+      field.removeAttribute('aria-invalid');
+      field.removeEventListener('input', clear);
+      field.removeEventListener('change', clear);
+    };
+    field.addEventListener('input', clear);
+    field.addEventListener('change', clear);
+    const box = (field.closest && field.closest('.phf, .offer-field, .offer-consent')) || field;
+    const win = field.ownerDocument && field.ownerDocument.defaultView;
+    if (!box.animate || (win && win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    box.animate(['0px', '-9px', '8px', '-6px', '3px', '0px'].map(x => ({ translate: x })), { duration: 400, easing: 'ease-out' });
+  }
+
   function el(doc, tag, props, children) {
     const node = doc.createElement(tag);
     Object.entries(props || {}).forEach(([k, v]) => {
@@ -161,6 +178,7 @@
         status.textContent = invalid.type === 'checkbox'
           ? 'Отметьте согласие на обработку персональных данных.'
           : 'Укажите телефон, чтобы мы могли связаться с вами.';
+        refuse(invalid);
         invalid.focus();
         return;
       }
@@ -802,11 +820,13 @@
       if (problem) {
         status.textContent = problem.message;
         if (problem.field === 'phone') phoneField.markError();
+        refuse(problem.field === 'email' ? email : phone);
         (problem.field === 'email' ? email : phone).focus();
         return;
       }
       if (!consent.checked) {
         status.textContent = 'Отметьте согласие на обработку персональных данных.';
+        refuse(consent);
         consent.focus();
         return;
       }

@@ -105,6 +105,42 @@
   }
   const telegramUrl = (base, text) => base + '?text=' + encodeURIComponent(text);
 
+  // A heart just marked flies along an arc to «Моя подборка», if that is on the screen (2026-12-23,
+  // from the owner's video on motion): the client sees where the stone went. Not out of a window
+  // over the page, and not with reduced motion.
+  function fly(doc, button) {
+    const win = doc.defaultView;
+    if (!doc.body || !button.getBoundingClientRect || !doc.body.animate || button.closest('dialog')) return;
+    if (win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const seen = r => r.width > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= win.innerHeight && r.right <= win.innerWidth;
+    const target = Array.from(doc.querySelectorAll('.pick-link')).find(a => seen(a.getBoundingClientRect()) && win.getComputedStyle(a).visibility !== 'hidden');
+    if (!target) return;
+    const from = button.getBoundingClientRect(), to = (target.querySelector('svg') || target).getBoundingClientRect();
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const drop = doc.createElement('span');
+    drop.className = 'pick-flight';
+    drop.setAttribute('aria-hidden', 'true');
+    drop.innerHTML = HEART;
+    drop.style.left = from.left + from.width / 2 - 12 + 'px';
+    drop.style.top = from.top + from.height / 2 - 12 + 'px';
+    doc.body.appendChild(drop);
+    // Across at one easing and up-then-down at another: an arc, not a straight line.
+    const time = { duration: 620, fill: 'forwards' };
+    drop.animate([{ translate: '0px 0px' }, { translate: dx + 'px 0px' }], { ...time, easing: 'cubic-bezier(0.45, 0, 0.75, 0.75)' });
+    const flight = drop.animate([
+      { transform: 'translateY(0px) scale(1)', easing: 'cubic-bezier(0.25, 0.6, 0.45, 1)' },
+      { transform: 'translateY(' + (Math.min(0, dy) - 70) + 'px) scale(1.35)', offset: 0.42, easing: 'cubic-bezier(0.55, 0, 0.8, 0.55)' },
+      { transform: 'translateY(' + dy + 'px) scale(0.7)' },
+    ], time);
+    flight.onfinish = () => {
+      drop.remove();
+      target.classList.remove('just-counted');
+      void target.offsetWidth;
+      target.classList.add('just-counted');
+    };
+    flight.oncancel = () => drop.remove();
+  }
+
   // The heart: a button of its own, so it never presses the card it lies on.
   function heart(doc, kind, id, name) {
     const button = doc.createElement('button');
@@ -120,8 +156,10 @@
       e.preventDefault();
       e.stopPropagation();
       // The little jump answers the press only: a heart that is simply marked stands still.
-      button.classList.toggle('just-marked', toggle(storage(doc.defaultView), kind, id));
+      const marked = toggle(storage(doc.defaultView), kind, id);
+      button.classList.toggle('just-marked', marked);
       sync(doc);
+      if (marked) fly(doc, button);
     });
     return button;
   }

@@ -1437,6 +1437,11 @@ h2.stone-advice-title { font-size: var(--fs-h2); font-weight: 500; letter-spacin
 }
 @media (hover: hover) { .offer-input:hover { border-bottom-color: var(--ink); } }
 .offer-input:focus-visible { outline: none; border-bottom-color: var(--accent); }
+/* A field that is not filled in (offer-form.js, refuse). */
+.offer-input[aria-invalid="true"] { border-bottom: 2px solid #a8432c; }
+.offer-consent:has([aria-invalid="true"]) label, .offer-consent:has([aria-invalid="true"]) a { color: #a8432c; }
+.offer-consent input[aria-invalid="true"] { outline: 2px solid #a8432c; outline-offset: 2px; }
+main .offer-talk .offer-consent:has([aria-invalid="true"]) label, main .offer-talk .offer-consent:has([aria-invalid="true"]) a { color: #ffb4a0; }
 .offer-input:autofill { box-shadow: inset 0 0 0 100px var(--surface-sunk); -webkit-text-fill-color: var(--ink); }
 .offer-select {
   appearance: none; -webkit-appearance: none; padding-right: 32px; cursor: pointer;
@@ -1642,6 +1647,7 @@ main .offer-talk .offer-noscript a { color: var(--on-dark); }
 }
 .talk-input::placeholder { color: rgba(233, 231, 225, 0.42); opacity: 1; }
 .talk-input:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent-on-dark); }
+.talk-input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px #d9826b; }
 /* ---- The phone: the country on its own button, the number beside it (js/phone-field.js, 2026-11-13, the owner) ----
    In the request's last question, in the size of the fields round it (64 px, 56 px on a phone). */
 .phf { --phf-h: 64px; --phf-line: rgba(233, 231, 225, 0.25); --phf-fill: rgba(233, 231, 225, 0.08); position: relative; min-width: 0; }

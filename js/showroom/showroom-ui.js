@@ -4,6 +4,8 @@
 // zone bar, "where am I" caption, «На улицу», the object card (with
 // «Поделиться»), the «Все изделия» panel and the «Связаться» sheet. Sends intents back as reducer actions -- no product
 // logic lives in these handlers.
+import { slidePill } from './slide-pill.js';
+
 export function createUI(doc, { Data, dispatch }) {
   const $ = id => doc.getElementById(id);
   const el = {
@@ -170,7 +172,10 @@ export function createUI(doc, { Data, dispatch }) {
     // Where the keyboard is, read before anything below re-renders the chips
     // or hides the card.
     const active = doc.activeElement;
+    const wasZone = zoneButtons.find(({ b }) => b.getAttribute('aria-current') === 'true');
     zoneButtons.forEach(({ b, zone }) => b.setAttribute('aria-current', zone.id === view.zone.id ? 'true' : 'false'));
+    const nowZone = zoneButtons.find(({ b }) => b.getAttribute('aria-current') === 'true');
+    if (wasZone && nowZone && wasZone !== nowZone) slidePill(wasZone.b, nowZone.b);
     el.back.hidden = !view.backVisible;
     doc.body.classList.toggle('is-interior', view.backVisible);
 

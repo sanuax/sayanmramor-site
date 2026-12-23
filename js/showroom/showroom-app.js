@@ -13,6 +13,7 @@ import { createShowroomScene } from './showroom-scene.js';
 import { createCameraRig } from './showroom-camera.js';
 import { createMarkers } from './showroom-markers.js';
 import { createUI } from './showroom-ui.js';
+import { slidePill } from './slide-pill.js';
 
 const Data = window.ShowroomData;
 const State = window.ShowroomState;
@@ -47,7 +48,9 @@ function start() {
   showLook(look);
   lightButtons.forEach(b => b.addEventListener('click', () => {
     view3d.setLook(b.dataset.look);
+    const was = lightButtons.find(x => x.getAttribute('aria-pressed') === 'true');
     showLook(b.dataset.look);
+    if (was && was !== b) slidePill(was, b);
     try { localStorage.setItem(LIGHT_KEY, b.dataset.look); } catch (e) { /* this visit only */ }
   }));
   const rig = createCameraRig(canvas, { reducedMotion });

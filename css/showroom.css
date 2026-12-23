@@ -109,7 +109,7 @@ html, .sr-page, .sr-page * { touch-action: pan-x pan-y; }
 .sr-btn-ghost[aria-expanded="true"] { background: rgba(30, 26, 22, 0.85); border-color: rgba(241, 236, 228, 0.4); }
 @media (hover: hover) { .sr-btn-ghost:hover { background: rgba(30, 26, 22, 0.85); border-color: rgba(241, 236, 228, 0.4); } }
 /* «Утро | Вечер»: the light the house is shown in (2026-11-08, the owner); on a phone, the two marks alone, under the header. */
-.sr-light { display: inline-flex; align-items: center; gap: 2px; padding: 3px; min-height: 40px; box-sizing: border-box; border-radius: 999px; border: 1px solid var(--sr-line-strong); }
+.sr-light { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 3px; min-height: 40px; box-sizing: border-box; border-radius: 999px; border: 1px solid var(--sr-line-strong); }
 .sr-light-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px;
   background: transparent; color: var(--sr-muted); font: inherit; font-size: var(--sr-fs-ui); font-weight: 600; cursor: pointer;
@@ -198,6 +198,9 @@ body.is-interior .sr-caption { transform: translateY(52px); }   /* under «На 
 }
 @media (hover: hover) { .sr-zone:hover { color: var(--sr-ink); } }
 .sr-zone[aria-current="true"] { background: var(--sr-ink); color: #1e1a16; }
+/* The pill on its way between two buttons (slide-pill.js); the buttons stand over it. */
+.sr-slide { position: absolute; border-radius: 999px; background: var(--sr-ink); pointer-events: none; }
+.sr-zone, .sr-light-btn { position: relative; z-index: 1; }
 /* On the tour the room in view fills up while it is shown. */
 .is-touring .sr-zone[aria-current="true"] { position: relative; overflow: hidden; background: rgba(241, 236, 228, 0.55); isolation: isolate; }
 .is-touring .sr-zone[aria-current="true"]::before {
