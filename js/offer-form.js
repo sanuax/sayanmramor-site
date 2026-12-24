@@ -38,6 +38,7 @@
     { key: 'hammamy', label: 'Хаммамы' },
     { key: 'basseyny', label: 'Бассейны' },
     { key: 'gotovye-izdeliya', label: 'Готовые изделия' },
+    { key: 'eksklyuziv', label: 'Эксклюзивное изделие' },
   ];
 
   const PHONE = '+7 (495) 215-51-45';
@@ -915,6 +916,15 @@
     render();
     keepTypingPrivate(form);
     container.replaceChildren(form);
+    // A way in from the page that names what it is about («Эксклюзивные изделия» on the home page):
+    // the first question is answered on the way down. A request already under way is left as it is.
+    if (doc.addEventListener) doc.addEventListener('click', e => {
+      const way = e.target && e.target.closest && e.target.closest('[data-offer-direction]');
+      const key = way && way.getAttribute('data-offer-direction');
+      if (!key || state.current === 3 || state.piece || !DIRECTIONS.some(d => d.key === key)) return;
+      state = chooseDirection(state, key);
+      go(state.current, false);
+    });
     // Coming back with a piece: the question, not the block's top. The page above it settles afterwards
     // (fonts, pictures; Safari has no scroll anchoring to hold a place), so the scroll is repeated until
     // the client touches the page himself.

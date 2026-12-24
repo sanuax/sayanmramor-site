@@ -818,7 +818,7 @@ test('the offer band: on the home page and all 13 direction pages, each preselec
   const katalog = fs.readFileSync(path.join(site, 'katalog.html'), 'utf8');
   assert.equal(band(katalog), 0);
   assert.doesNotMatch(katalog, /data-offer-form|offer-form\.js/);
-  assert.equal(OfferForm.DIRECTIONS.length, 14);
+  assert.equal(OfferForm.DIRECTIONS.length, 15);   // 13 directions, «Готовые изделия», «Эксклюзивное изделие»
 });
 
 test('the privacy policy: e-mails, site addresses and phones are links, as on the old site (phones added)', () => {
@@ -866,11 +866,11 @@ test('the showroom draws its icons: no ✕ / ← / → typed as text; the cross 
 
 // ---- Home: the static page (rebuilt on 4ad72f4's structure, in the site's own system) -----
 
-test('the home page is static: header, hero, from stone to object, what can be ordered, the showroom, about, who trusts us, the request, where we are, footer -- and no script of the redesign', () => {
+test('the home page is static: header, hero, from stone to object, what can be ordered, exclusive pieces, the showroom, about, who trusts us, the request, where we are, footer -- and no script of the redesign', () => {
   const html = homeHtml();
   const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   const order = [...main.matchAll(/<section class="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(order, ['home-hero', 'wrap home-s2o', 'wrap home-products', 'home-showroom', 'wrap home-about', 'wrap home-trust', 'offer-band offer-talk', 'wrap home-contacts']);
+  assert.deepEqual(order, ['home-hero', 'wrap home-s2o', 'wrap home-products', 'wrap home-exclusive', 'home-showroom', 'wrap home-about', 'wrap home-trust', 'offer-band offer-talk', 'wrap home-contacts']);
   assert.match(html, /<main class="home" id="main">/);
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1].replace('/sayanmramor-site/', '').replace(/\?v=[0-9a-f]{8}$/, ''));
   assert.deepEqual(scripts, ['js/intro.js', 'js/header.js', 'js/consent.js', 'js/contacts-map.js', 'js/picks.js', 'js/offer-handoff.js', 'js/phone-field.js', 'js/jpeg-clean.js', 'js/offer-form.js', 'js/site.js', 'js/press.js']);
@@ -2266,4 +2266,17 @@ test('Yandex Metrika (2026-12-07): the domain build adds the counter to every pa
   assert.match(build, /window\.SAYAN_METRIKA=/);
   assert.match(build, /webvisor:true/);
   assert.match(build, /https:\/\/mc\.yandex\.ru\/metrika\/tag\.js/);
+});
+
+test('home page: «Эксклюзивные изделия» (2026-12-24, the owner) -- any piece to the client\'s wishes, the price approximate and by the difficulty; its button answers the request\'s first question', () => {
+  const sec = sectionOf(homeHtml(), '<section class="wrap home-exclusive"');
+  assert.match(sec, /<h2 id="exclusiveTitle">Эксклюзивные изделия<\/h2>/);
+  assert.match(sec, /По вашим пожеланиям выточим из натурального камня любое изделие: игрушку, модель, фигурку, скульптуру/);
+  assert.doesNotMatch(sec, /assets\/products|Ванна|Стол/, 'not the ready pieces of the catalogue (the owner)');
+  assert.match(sec, /<strong>Цена ориентировочная<\/strong>Она зависит от сложности изготовления/);
+  assert.match(sec, /<figcaption>3D-эскиз для примера<\/figcaption>/, 'a sketch, and it says so');
+  const key = (sec.match(/href="#offer" data-offer-direction="([^"]+)"/) || [])[1];
+  const OfferForm = require('../js/offer-form.js');
+  assert.equal((OfferForm.DIRECTIONS.find(d => d.key === key) || {}).label, 'Эксклюзивное изделие');
+  assert.equal(require('../js/offer-handoff.js').branchOf(key), 'plain', 'no calculator for it: straight to the name');
 });

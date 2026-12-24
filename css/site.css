@@ -425,6 +425,31 @@ h3 { font-size: var(--fs-h3); }
    difference -- the contacts follow it with their own top space. */
 .home .offer-band { padding-bottom: 0; }
 
+/* «Эксклюзивные изделия» (2026-12-24, the owner): what is carved to the client's idea -- a toy, a model,
+   a figure; not the ready pieces of the catalogue. The sketch on the left, the words beside it; on a
+   narrow screen the words come first. */
+.home-exclusive {
+  display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: center; gap: var(--s-6) var(--s-7);
+  padding-bottom: var(--section);   /* the space above is the one that closes «Что можно заказать» */
+}
+.home-exclusive-shot { position: relative; margin: 0; }
+.home-exclusive-shot img { display: block; width: 100%; height: auto; border-radius: 20px; background: #4c594e; }
+.home-exclusive-shot figcaption { position: absolute; right: 20px; top: 16px; font-size: var(--fs-small); line-height: 1.4; color: var(--on-dark); }
+.home-exclusive h2 { margin: 0; font-size: clamp(30px, 3.2vw, 46px); line-height: 1.1; text-wrap: balance; }
+.home-exclusive-text p { margin-top: var(--s-4); color: var(--ink-soft); }
+.home-exclusive-text .home-exclusive-lead { margin-top: var(--s-5); font-size: var(--fs-h3); line-height: 1.5; color: var(--ink); }
+.home-exclusive-price strong { display: block; font-weight: 600; color: var(--ink); }
+.home-exclusive-text .btn { margin-top: var(--s-5); }
+@media (max-width: 960px) {
+  .home-exclusive { grid-template-columns: minmax(0, 1fr); }
+  .home-exclusive-text { order: -1; max-width: 40em; }
+}
+@media (max-width: 520px) {
+  .home-exclusive-shot img { border-radius: 16px; }
+  .home-exclusive-shot figcaption { position: static; margin-top: var(--s-2); color: var(--muted); }
+  .home-exclusive-text .btn { width: 100%; }
+}
+
 /* The showroom: the site's one dark band on the page -- the words, the way in, the house. */
 .home-showroom { background: var(--graphite); color: var(--on-dark); }
 .home-showroom-inner {
