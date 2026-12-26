@@ -76,7 +76,18 @@ test('sortStones: A-Z / Z-A by name, «Цена» up or down by the lowest price
   assert.deepEqual(ids(CategoryPage.sortStones(stones, 'name-desc')), ['nero-marquina', 'no-image', 'absolute-black']);
   assert.deepEqual(ids(CategoryPage.sortStones(stones, 'price-asc')), ['absolute-black', 'nero-marquina', 'no-image']);
   assert.deepEqual(ids(CategoryPage.sortStones(stones, 'price-desc')), ['nero-marquina', 'absolute-black', 'no-image']);
-  assert.deepEqual(CategoryPage.SORT_LABELS, { 'tone-asc': 'Цвет', 'tone-desc': 'Цвет ↓', 'name-asc': 'A-Z', 'name-desc': 'Z-A', 'price-asc': 'Цена ↑', 'price-desc': 'Цена ↓' }, 'the configurator\'s labels');
+  assert.deepEqual(CategoryPage.SORT_LABELS, { 'show-asc': 'Витрина', 'tone-asc': 'Цвет', 'tone-desc': 'Цвет ↓', 'name-asc': 'A-Z', 'name-desc': 'Z-A', 'price-asc': 'Цена ↑', 'price-desc': 'Цена ↓' }, 'the configurator\'s labels, and «Витрина» of the site\'s own');
+});
+
+test('«Витрина» (2026-12-26, the owner\'s design audit): a gallery opens on natural stones of every colour, the others follow by colour, none is lost', () => {
+  const show = CategoryPage.SHOWCASE;
+  assert.equal(show.length, CategoryPage.PAGE_SIZE, 'one full first page');
+  assert.equal(new Set(show).size, show.length);
+  const stones = CategoryPage.normalizeStones({ stones: [
+    { id: 'none', name: 'Aaa' }, { id: 'dark', name: 'Bbb', tone: 2 }, { id: show[1], name: 'Ccc', tone: 9 }, { id: 'light', name: 'Ddd', tone: 0 }, { id: show[0], name: 'Eee', tone: 5 },
+  ] });
+  assert.deepEqual(CategoryPage.sortStones(stones, 'show-asc').map(s => s.id), [show[0], show[1], 'light', 'dark', 'none']);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'js', 'category-page.js'), 'utf8'), /price: null, sort: 'show-asc' \}/);
 });
 
 test('sortStones by tone: the gradient either way, a stone without a place always last; the index\'s tone comes through', () => {
@@ -206,6 +217,13 @@ test('a link from a caption: ?q= fills the search, the one stone of that very na
   assert.equal(CategoryPage.exactStone(stones, 'sesame black').name, 'Sesame Black');
   assert.equal(CategoryPage.exactStone(stones, 'Volakas'), null, 'two stones of that name: none opens, the search shows both');
   assert.equal(CategoryPage.exactStone(stones, ''), null);
+  // One stone's own link (2026-12-26, the owner's audit): the window's «Поделиться» makes it, the page opens it.
+  const StoneView = require('../js/stone-view.js');
+  assert.equal(StoneView.stoneUrl({ id: 'agate-platinum' }), '/sayanmramor-site/kamen.html?stone=agate-platinum');
+  assert.equal(CategoryPage.linkedStone('?stone=agate-platinum'), 'agate-platinum');
+  assert.equal(CategoryPage.linkedStone('?q=x'), '');
+  assert.equal(CategoryPage.stoneAddress('https://a.example/kamen.html?q=x#offer', 'rum'), '/kamen.html?q=x&stone=rum#offer');
+  assert.equal(CategoryPage.stoneAddress('https://a.example/kamen.html?stone=rum', ''), '/kamen.html');
 });
 
 test('a stone opens large by its own button on the photo (a press on the card only chooses it, the owner 2026-11-12): the photo whole, what the index knows, «В подборку» and the configurator; the rest is asked for, not guessed', () => {
@@ -216,7 +234,7 @@ test('a stone opens large by its own button on the photo (a press on the card on
   assert.doesNotMatch(src, /renderSelection\(\); openView\(/, 'opening never chooses the stone');
   // The window itself is js/stone-view.js, shared with the configurator's stone picker (the owner, 2026-11-15):
   // here it turns through this gallery as filtered and sorted, leads to the configurator, and its note to the request.
-  assert.match(src, /StoneView\.create\(\{ list: \(\) => filtered, action: \{ label: 'Рассчитать в конфигураторе', href: s => buildUrl\(s\.id\) \}, offer: true \}\)/);
+  assert.match(src, /StoneView\.create\(\{ list: \(\) => filtered, action: \{ label: 'Рассчитать в конфигураторе', href: s => buildUrl\(s\.id\) \}, offer: true,\s*onShow: s => putAddress\(s\.id\), onClose: \(\) => putAddress\(''\) \}\)/);
   const view = fs.readFileSync(path.join(__dirname, '..', 'js', 'stone-view.js'), 'utf8');
   // No page lock on a phone (overflow hidden on the whole page resizes iOS Safari\'s visible area); the veil swallows swipes instead.
   assert.match(view, /const touch = !!\(window\.matchMedia && window\.matchMedia\('\(pointer: coarse\)'\)\.matches\);\s*if \(!touch\) \{[^}]*viewer-open/);
@@ -318,5 +336,5 @@ test('a page can lead its gallery with its own kinds of stone: nothing hidden, e
   const fasady = fs.readFileSync(path.join(__dirname, '..', 'categories', 'fasady.html'), 'utf8');
   assert.ok(fasady.includes("CategoryPage.init('fasad', { firstTypes: ['Гранит', 'Кварцит', 'Травертин', 'Известняк', 'Песчаник', 'Сланец'] });"));
   const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'category-page.js'), 'utf8');
-  assert.ok(src.includes("if (state.sort.startsWith('tone-')) filtered = typesFirst(filtered, firstTypes);"), 'only the colour order; «A-Z» and «Цена» stay plain');
+  assert.ok(src.includes("if (/^(show|tone)-/.test(state.sort)) filtered = typesFirst(filtered, firstTypes);"), 'only «Витрина» and the colour order; «A-Z» and «Цена» stay plain');
 });

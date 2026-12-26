@@ -67,12 +67,18 @@
     return 'Наличие и цены на ' + Number(m[3]) + ' ' + MONTHS[m[2] - 1] + ' ' + m[1];
   }
 
+  // The stone's own address (2026-12-26, the owner's audit: a designer could not send one stone): the
+  // stone page with this stone open, the same link from the site's galleries and from the configurator.
+  const STONE_PAGE = '/sayanmramor-site/kamen.html';
+  const stoneUrl = stone => STONE_PAGE + '?stone=' + encodeURIComponent(stone.id);
+
   const canView = () => typeof HTMLDialogElement !== 'undefined' && typeof document.createElement('dialog').showModal === 'function';
 
   // options:
   //   list()   the stones to turn through, in the page's order
   //   action   { label, href(stone) } a link, or { label, choose(stone) } a button
   //   offer    true: the note sends to the request on this page (#offer); else to the phone only
+  //   onShow(stone), onClose()   the page follows the window (its address, js/category-page.js)
   // -> { open(stone, viaKeys), close(), isOpen() }
   function create(options) {
     const list = () => (options.list && options.list()) || [];
@@ -136,6 +142,26 @@
     pick.appendChild(pickWord);
     actions.append(go);
     if (window.Picks) actions.append(pick);
+    // «Поделиться»: the phone's own sheet where there is one, else the link is copied, else it stands
+    // there to be copied by hand. What happened is said under the buttons.
+    const share = el('button', 'btn btn-secondary stone-view-share');
+    share.type = 'button';
+    share.innerHTML = icon('M12 14.5V3.8M8 7.4l4-3.8 4 3.8M6 11.2H5v9h14v-9h-1');
+    share.appendChild(el('span', 'stone-view-share-word', 'Поделиться'));
+    const shared = el('p', 'stone-view-shared');
+    shared.setAttribute('role', 'status');
+    share.addEventListener('click', () => {
+      const s = stone, url = window.location.origin + stoneUrl(s), nav = window.navigator;
+      const say = words => { if (stone === s) shared.textContent = words; };
+      const byHand = () => say('Скопируйте ссылку: ' + url);
+      const copy = () => (nav.clipboard && nav.clipboard.writeText
+        ? nav.clipboard.writeText(url).then(() => say('Ссылка на камень скопирована, её можно отправить.'), byHand)
+        : byHand());
+      if (nav.share && asks('(pointer: coarse)')) {
+        nav.share({ url, title: s.name + ' - Саянмрамор' }).catch(err => { if (!err || err.name !== 'AbortError') copy(); });
+      } else copy();
+    });
+    actions.append(share, shared);
     const close = el('button', 'stone-view-close');
     close.type = 'button';
     close.setAttribute('aria-label', 'Закрыть');
@@ -239,6 +265,7 @@
       dialog.style.transform = '';
       document.documentElement.classList.remove('viewer-open');
       document.body.style.paddingRight = '';
+      if (options.onClose) options.onClose();
     });
     const toOffer = note.querySelector('a[href="#offer"]');
     if (toOffer) toOffer.addEventListener('click', () => dialog.close());
@@ -298,6 +325,8 @@
       row.replaceChildren();
       if (action.href) go.href = action.href(s);
       paintPick();
+      shared.textContent = '';
+      if (options.onShow) options.onShow(s);
       const alone = !neighbour(list(), s, 1);
       prev.hidden = alone;
       next.hidden = alone;
@@ -331,5 +360,5 @@
     return { open, close: () => { if (dialog.open) dialog.close(); }, isOpen: () => dialog.open };
   }
 
-  return { STONE_SLABS_URL, ARTIFICIAL_TYPES, isArtificial, formatRub, neighbour, inStock, priceSpan, stockDate, canView, create };
+  return { STONE_SLABS_URL, ARTIFICIAL_TYPES, isArtificial, formatRub, neighbour, inStock, priceSpan, stockDate, stoneUrl, canView, create };
 });

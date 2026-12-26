@@ -235,6 +235,8 @@ export function createUI(doc, { Data, dispatch }) {
 
   // First-visit hint; fades after the first real interaction.
   let hintTimer = null;
+  // A finger has no wheel (2026-12-26, the owner's design audit).
+  if (window.matchMedia('(pointer: coarse)').matches) el.hint.textContent = 'Ведите пальцем, чтобы осмотреться · двумя пальцами - ближе';
   function showHint() {
     el.hint.hidden = false;
     hintTimer = setTimeout(hideHint, 6000);

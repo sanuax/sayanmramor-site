@@ -91,9 +91,11 @@
 .stone-view-actions { grid-area: actions; display: flex; flex-wrap: wrap; gap: var(--s-2, 8px); padding: var(--s-3, 12px) var(--s-5, 24px) var(--s-5, 24px); border-top: 1px solid var(--line, #dcd8cf); }
 .stone-view-actions .btn { border-radius: var(--radius-btn, 6px); }
 .stone-view-actions .btn-primary { flex: 1 1 auto; }
-.stone-view-pick { display: inline-flex; align-items: center; gap: var(--s-2, 8px); }
+.stone-view-pick, .stone-view-share { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; gap: var(--s-2, 8px); }
 .stone-view-pick[aria-pressed="true"] { border-color: var(--accent, #2a5446); color: var(--accent, #2a5446); }
 .stone-view-pick[aria-pressed="true"] svg { fill: currentColor; }
+.stone-view-shared { flex: 1 0 100%; margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft, #474944); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.stone-view-shared:empty { display: none; }
 .stone-view-close {
   position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
   border: 1px solid var(--line, #dcd8cf); border-radius: 50%; background: var(--surface, #f8f7f4); color: var(--ink, #1c1d1b); cursor: pointer;
@@ -124,10 +126,12 @@
   .stone-view-kind { padding-right: 0; }
   .stone-view-text { padding: 18px 20px 12px; }
   .stone-view-slabs { margin: 0 -20px; padding: 0 20px 4px; scroll-padding-inline: 20px; }
-  .stone-view-actions { display: grid; grid-template-columns: minmax(0, 1fr) 52px; padding: 12px 16px 16px; }
+  .stone-view-actions { display: grid; grid-template-columns: minmax(0, 1fr) 52px 52px; padding: 12px 16px 16px; }
+  .stone-view-actions .btn-primary { padding: 0 8px; font-size: 14px; text-align: center; }
+  .stone-view-shared { grid-column: 1 / -1; }
   .stone-view-actions .btn { min-height: 52px; }
-  .stone-view-pick { justify-content: center; padding: 0; }
-  .stone-view-pick-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .stone-view-pick, .stone-view-share { justify-content: center; padding: 0; }
+  .stone-view-pick-word, .stone-view-share-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 @media screen and (max-width: 640px) and (prefers-reduced-motion: reduce) { .stone-view[open] { animation: stone-view-veil 0.2s ease; } .stone-view { transition: none; } }
 @keyframes stone-sheet-in { from { transform: translateY(100%); } }

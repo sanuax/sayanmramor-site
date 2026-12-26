@@ -7,7 +7,7 @@ const SiteCommon = require('../js/site.js');
 const SiteHeader = require('../js/header.js');
 
 const site = path.join(__dirname, '..');
-const pages = ['index.html', 'katalog.html', 'showroom.html']
+const pages = ['index.html', 'katalog.html', 'raboty.html', 'showroom.html']
   .concat(fs.readdirSync(path.join(site, 'categories')).map(f => 'categories/' + f));
 // The two legal pages: the policy and, since 2026-12-07, the consent of its own (152-ФЗ since 1.09.2025).
 const legal = ['privacy.html', 'soglasie.html'];
@@ -190,7 +190,7 @@ const GROUPS = [
 // One header on every page but the showroom: the home page has the same header as the other 15.
 const headerPages = pages.filter(p => p !== 'showroom.html').concat(legal);
 
-test('every page: the header is «Изделия» (a panel with all 13 directions in five groups), Готовые изделия, Шоурум (a panel: the house, the way in, its rooms), Контакты', () => {
+test('every page: the header is «Изделия» (a panel with all 13 directions in five groups), Камень, Готовые изделия, Работы, Шоурум (a panel: the house, the way in, its rooms), Контакты', () => {
   headerPages.forEach(page => {
     const html = fs.readFileSync(path.join(site, page), 'utf8');
     const nav = navOf(html);
@@ -206,6 +206,7 @@ test('every page: the header is «Изделия» (a panel with all 13 directio
       ['details:nav-drop nav-products', 'Изделия'],
       ['a:/sayanmramor-site/kamen.html', 'Камень'],
       ['a:/sayanmramor-site/katalog.html', 'Готовые изделия'],
+      ['a:/sayanmramor-site/raboty.html', 'Работы'],   // (2026-12-26, the owner's audit)
       ['details:nav-drop nav-showroom', 'Шоурум'],
       ['a:/sayanmramor-site/index.html#contacts', 'Контакты'],
     ], page);
@@ -225,7 +226,7 @@ test('the page\'s own direction is marked active (and aria-current) in the panel
     const nav = navOf(html);
     const active = [...nav.matchAll(/<a class="active" href="([^"]+)" aria-current="page">([^<]+)<\/a>/g)].map(m => m[1]);
     const isDirection = page.startsWith('categories/');
-    assert.deepEqual(active, isDirection || page === 'katalog.html' || page === 'kamen.html' ? ['/sayanmramor-site/' + page] : [], page);
+    assert.deepEqual(active, isDirection || ['katalog.html', 'kamen.html', 'raboty.html'].includes(page) ? ['/sayanmramor-site/' + page] : [], page);
     assert.equal(nav.includes('<summary class="active">Изделия</summary>'), isDirection, page);
     assert.equal((nav.match(/aria-current/g) || []).length, active.length, page);
   });
@@ -777,7 +778,7 @@ test('the privacy policy page: the old site text, from «Город Москва
   assert.ok(html.includes('<h2>9. Заключительные положения</h2>'));
   assert.ok(html.includes('<p>Дата размещения: 17.01.2022</p>'));
   const article = html.slice(html.indexOf('<article'), html.indexOf('</article>'));
-  assert.ok(html.includes('<p>Редакция от 15.12.2026</p>'));
+  assert.ok(html.includes('<p>Редакция от 26.12.2026</p>'));
   // 8.6 (2026-11-16, the owner): AR uses the camera inside the browser or the system, the site never gets it
   assert.ok(html.includes('<p>8.6. Режим дополненной реальности (AR)'));
   // 3.5 the files and the room photo, 8.7 the room photo (2026-12-07)
@@ -866,11 +867,11 @@ test('the showroom draws its icons: no ✕ / ← / → typed as text; the cross 
 
 // ---- Home: the static page (rebuilt on 4ad72f4's structure, in the site's own system) -----
 
-test('the home page is static: header, hero, from stone to object, what can be ordered, exclusive pieces, the showroom, about, who trusts us, the request, where we are, footer -- and no script of the redesign', () => {
+test('the home page is static: header, hero, the works, from stone to object, what can be ordered, exclusive pieces, the showroom, about, who trusts us, the request, where we are, footer -- and no script of the redesign', () => {
   const html = homeHtml();
   const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   const order = [...main.matchAll(/<section class="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(order, ['home-hero', 'wrap home-s2o', 'wrap home-products', 'wrap home-exclusive', 'home-showroom', 'wrap home-about', 'wrap home-trust', 'offer-band offer-talk', 'wrap home-contacts']);
+  assert.deepEqual(order, ['home-hero', 'wrap home-works', 'wrap home-s2o', 'wrap home-products', 'wrap home-exclusive', 'home-showroom', 'wrap home-about', 'wrap home-trust', 'offer-band offer-talk', 'wrap home-contacts']);
   assert.match(html, /<main class="home" id="main">/);
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1].replace('/sayanmramor-site/', '').replace(/\?v=[0-9a-f]{8}$/, ''));
   assert.deepEqual(scripts, ['js/intro.js', 'js/header.js', 'js/consent.js', 'js/contacts-map.js', 'js/picks.js', 'js/offer-handoff.js', 'js/phone-field.js', 'js/jpeg-clean.js', 'js/offer-form.js', 'js/site.js', 'js/press.js']);
@@ -1491,7 +1492,7 @@ test('css/header.css: the header and its buttons in one file; its tokens are css
 
 test('every page asks for its own CSS / JS by content: ?v= the file\'s hash, so a browser holding an old copy (Telegram\'s, 2026-10-19) fetches the new one; run scripts/stamp_assets.js after editing css/ or js/', () => {
   const Stamp = require('../scripts/stamp_assets.js');
-  assert.equal(Stamp.pages().length, 20);   // 19 since «Камень» (kamen.html, 2026-11-02), 20 with the consent (soglasie.html, 2026-12-07)
+  assert.equal(Stamp.pages().length, 21);   // 21 with «Наши работы» (raboty.html, 2026-12-26), 19 since «Камень» (kamen.html, 2026-11-02), 20 with the consent (soglasie.html, 2026-12-07)
   Stamp.pages().forEach(page => {
     const html = fs.readFileSync(path.join(site, page), 'utf8');
     const links = [...html.matchAll(Stamp.ASSET)];
@@ -1563,9 +1564,9 @@ test('buttons in the page are rectangles with slightly rounded corners, as befor
   // The header changes only on the owner's word (2026-10-14: as in master; 2026-10-15: the group titles
   // of «Изделия» as large as their links; the phone menu's «Готовые изделия» and «Контакты» with the
   // arrow; 2026-10-19: no zoom on a double tap, the phone menu opening smoothly; «Заказать» the green main button; 2026-10-20: «Изделия» with the groups' photographs, «переноси на сайт»; its photograph without the tremble; «Фасады» with the rows' chevron; no tremble in Firefox, filmed in a real window; «Изделия» compact, the directions at an even step, «Интерьер» on one line; on a phone the capsule and its menu hold still -- no pinch, no sideways pan; 2026-10-24: the phone menu uncovered by a clip, no height animated; the «Изделия» underline in 0.2 s; 2026-11-02: «Камень» in the header, the places closer-set at 1001..1080 px so the five fit; «Создать изделие» kept inside the capsule -- each side at least what it holds, the closer set on every desktop; 2026-11-03: the phone menu's «Камень» and «Готовые изделия» as two tiles, «Контакты» with the green strip, the showroom on the tiles' columns; 2026-11-07: the capsule as glass, as in Telegram, dark glass over dark places of the page, «переноси»; the panels and the phone menu the same glass; 2026-11-12: lower by the iPhone clock where a page reaches the top of the screen, «да, делай»; 2026-12-07: liquid glass -- the rim bends the page like a lens, the light on the rim, a denser one-colour glass, «делай Б», «не таким прозрачным ... однофонная шапка»; the tone turns calmly, no flicker, «нижняя строка от эпл так не мерцает»; 2026-12-10: on the home page dark from the first frame, before the script reads the tone, «на мгновения шапка становится светлой, хотя должна быть темной»; the phone menu opening as an iOS sheet with the glass at rest while it moves, the three bars meeting before they turn into the cross, «шапка корява расскрывается, не плавно, также анимация из 3 полосок в крестик не красивая»; the liquid glass on from the first frame of the opening, «эффект ликвид гласс не сразу накладывается»; the menu button «пружина», «Иконка меню: вариант А (пружина)»). Any other edit fails here -- update the fingerprint only
-  // together with such a word.
+  // together with such a word. 2026-12-26: «Работы» in the menu, from the owner's list of problems.
   const print = require('crypto').createHash('sha256').update(h.replace(/\r\n/g, '\n')).digest('hex');
-  assert.equal(print, 'd61aad1e4e6001b18ae7af389b264bc964d7a9d76ae0a755701c012d23531d3a', 'css/header.css as the owner approved it');
+  assert.equal(print, '85444a9bbe91e1a63aa31effa6ef61f079461491d49359f7ee675afc9fed9b2b', 'css/header.css as the owner approved it');
   const btn = h.slice(h.indexOf('\n.btn {'), h.indexOf('}', h.indexOf('\n.btn {')));
   assert.match(btn, /border-radius: var\(--radius-s\);/);
   assert.match(fs.readFileSync(path.join(site, 'css', 'site.css'), 'utf8'), /--radius-s: 6px;/);
@@ -2060,7 +2061,7 @@ test('the staircase price block is a light slab: the way in on the left, the wor
 test('the GitHub Pages copy sends visitors to sayanmramor.ru (2026-11-16, the owner): every page, first thing after the charset; the domain build strips it', () => {
   const all = fs.readdirSync(site).filter(f => f.endsWith('.html'))
     .concat(fs.readdirSync(path.join(site, 'categories')).filter(f => f.endsWith('.html')).map(f => 'categories/' + f));
-  assert.equal(all.length, 20);   // with the consent page (2026-12-07)
+  assert.equal(all.length, 21);   // with «Наши работы» (2026-12-26)
   all.forEach(page => {
     const html = fs.readFileSync(path.join(site, page), 'utf8');
     const head = html.slice(0, html.indexOf('<style>'));
@@ -2246,7 +2247,62 @@ test('the menu button: «пружина» (the owner\'s pick, 2026-12-10) -- the
 
 });
 
-test('Yandex Metrika (2026-12-07): the domain build adds the counter to every page; a sent request is the goal «lead»; typed fields stay out of the session replay', () => {
+// ---- «Наши работы» (2026-12-26, the owner's audit): the works in the menu, the old /portfolio at them ----
+test('«Наши работы»: every photo of the directions in turns, the chips with their true counts, a link that opens one direction', () => {
+  const Works = require('../js/works-page.js');
+  const data = JSON.parse(fs.readFileSync(path.join(site, 'data', 'portfolio.json'), 'utf8'));
+  assert.deepEqual(Works.SECTIONS.map(x => x.key).sort(), Object.keys(data).sort(), 'no direction is left out');
+  const all = Works.works(data, '');
+  const total = Object.values(data).reduce((n, list) => n + list.length, 0);
+  assert.equal(all.length, total);
+  assert.equal(new Set(all.map(x => x.image)).size, total);
+  assert.equal(new Set(all.slice(0, 10).map(x => Works.SECTIONS.find(q => data[q.key].some(y => y.image === x.image)).key)).size, 10, 'the first ten: one of each');
+  assert.ok(all.every(x => x.caption), 'every photo says at least what it is');
+  assert.deepEqual(Works.works(data, 'fasad').map(x => x.image), data.fasad.map(x => x.image));
+  assert.equal(Works.sectionFrom('?razdel=kaminy'), 'kaminy');
+  assert.equal(Works.sectionFrom('?razdel=net'), '');
+  assert.equal(Works.addressFor('https://a.example/raboty.html?x=1#offer', 'pol'), '/raboty.html?x=1&razdel=pol#offer');
+  assert.equal(Works.addressFor('https://a.example/raboty.html?razdel=pol', ''), '/raboty.html');
+  const html = fs.readFileSync(path.join(site, 'raboty.html'), 'utf8');
+  assert.match(html, /<h1>Наши работы<\/h1>/);
+  assert.ok(html.includes('<b>' + total + ' фото</b>'));
+  Works.SECTIONS.forEach(x => {
+    assert.ok(html.includes('data-section="' + x.key + '" aria-pressed="false">' + x.label + ' <span>' + data[x.key].length + '</span>'), x.key);
+    assert.match(html, new RegExp('js/portfolio/' + x.key + '\\.js\\?v='), x.key);
+    assert.ok(fs.existsSync(path.join(site, 'categories', x.page + '.html')), x.page);
+  });
+  assert.equal((html.match(/data-offer-form/g) || []).length, 1, 'a request at the end');
+});
+
+test('the home page shows five works right after the hero: photos and captions of data/portfolio.json, each leading to its direction on «Наши работы» (2026-12-26, the owner\'s design audit)', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(site, 'data', 'portfolio.json'), 'utf8'));
+  const html = homeHtml();
+  const sec = html.slice(html.indexOf('<section class="wrap home-works"'), html.indexOf('<section class="wrap home-s2o"'));
+  const items = [...sec.matchAll(/<a class="home-work" href="\/sayanmramor-site\/raboty\.html\?razdel=([a-z_]+)">[\s\S]*?<img src="([^"]+)"[\s\S]*?<span class="home-work-name">([^<]+)<\/span>/g)];
+  assert.equal(items.length, 5);
+  assert.equal(new Set(items.map(m => m[1])).size, 5, 'five directions');
+  items.forEach(([, key, src, name]) => {
+    const photo = data[key].find(x => x.thumb === src);
+    assert.ok(photo, src);
+    assert.equal(name, photo.caption);
+    assert.ok(sec.includes(photo.image + ' ' + photo.width + 'w'), photo.image);
+    assert.ok(fs.existsSync(path.join(site, src.replace('/sayanmramor-site/', ''))), src);
+  });
+  assert.match(sec, /<a class="btn btn-secondary home-works-all" href="\/sayanmramor-site\/raboty\.html">Все работы<\/a>/);
+});
+
+test('the showroom\'s hint speaks of a finger where there is one (2026-12-26)', () => {
+  assert.match(fs.readFileSync(path.join(site, 'js', 'showroom', 'showroom-ui.js'), 'utf8'), /if \(window\.matchMedia\('\(pointer: coarse\)'\)\.matches\) el\.hint\.textContent = 'Ведите пальцем/);
+});
+
+test('the old «/portfolio» leads to the works, not to the home page; the works are in the sitemap', () => {
+  const rules = fs.readFileSync(path.join(site, 'deploy', 'htaccess'), 'utf8');
+  assert.match(rules, /RewriteRule \^portfolio\(\/\.\*\)\?\$ \/raboty\.html \[R=301,L,NC\]/);
+  assert.doesNotMatch(rules, /\((?:[a-z]+\|)*portfolio\|/);
+  assert.match(fs.readFileSync(path.join(site, 'scripts', 'build_domain.js'), 'utf8'), /const PAGES = \[[^\]]*'raboty\.html'/);
+});
+
+test('Yandex Metrika (2026-12-07): the domain build gives every page the number of the counter, js/consent.js loads it after a yes (2026-12-26); a sent request is the goal «lead»; typed fields stay out of the session replay', () => {
   const OfferForm = require('../js/offer-form.js');
   const calls = [];
   OfferForm.countLead({ ym: (...a) => calls.push(a), SAYAN_METRIKA: 12345678 });
@@ -2264,8 +2320,7 @@ test('Yandex Metrika (2026-12-07): the domain build adds the counter to every pa
   const build = fs.readFileSync(path.join(site, 'scripts', 'build_domain.js'), 'utf8');
   assert.match(build, /^const METRIKA_ID = '\d*';$/m);
   assert.match(build, /window\.SAYAN_METRIKA=/);
-  assert.match(build, /webvisor:true/);
-  assert.match(build, /https:\/\/mc\.yandex\.ru\/metrika\/tag\.js/);
+  assert.doesNotMatch(build, /tag\.js/, 'the page itself never loads the counter');
 });
 
 test('home page: «Эксклюзивные изделия» (2026-12-24, the owner) -- any piece to the client\'s wishes, the price approximate and by the difficulty; its button answers the request\'s first question', () => {

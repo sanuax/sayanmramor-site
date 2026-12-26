@@ -208,6 +208,36 @@ h3 { font-size: var(--fs-h3); }
   .home-hero .btn { padding: 0 16px; font-size: 14px; }
 }
 
+/* The works (2026-12-26, the owner's design audit: the home page showed how the stone is worked and never
+   what comes of it). Five photos of data/portfolio.json: one large, four beside it, each leading to its
+   direction on «Наши работы». On a phone they are one row that moves sideways: the page is long enough. */
+.home-works { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-5); align-items: end; padding-top: var(--section); }
+.home-works h2 { margin: 0; font-size: clamp(30px, 3.2vw, 46px); line-height: 1.1; }
+.home-works-head p { margin-top: var(--s-3); color: var(--ink-soft); }
+.home-works-list {
+  grid-column: 1 / -1; grid-row: 2; list-style: none; margin-top: var(--s-6);
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-4);
+}
+.home-works-list li:first-child { grid-row: 1 / 3; }
+.home-work { display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none; border-radius: 20px; }
+.home-work:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.home-work-shot { position: relative; display: block; flex: 1 1 auto; overflow: hidden; border-radius: 20px; background: var(--surface-sunk); aspect-ratio: 10 / 11; }
+.home-works-list li:first-child .home-work-shot { aspect-ratio: auto; }
+.home-work-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.home-work-name { flex: none; margin-top: var(--s-2); font-size: var(--fs-small); line-height: 1.4; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (hover: hover) { .home-work:hover .home-work-name { color: var(--accent); } }
+@media (max-width: 960px) {
+  .home-works { grid-template-columns: minmax(0, 1fr); }
+  .home-works-list {
+    display: flex; gap: var(--s-3); margin: var(--s-5) calc(-1 * var(--gutter)) 0; padding: 0 var(--gutter) 2px;
+    overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--gutter); scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .home-works-list::-webkit-scrollbar { display: none; }
+  .home-works-list li { flex: 0 0 min(72vw, 280px); scroll-snap-align: start; }
+  .home-work-shot, .home-works-list li:first-child .home-work-shot { flex: none; aspect-ratio: 4 / 5; }
+  .home-works-all { grid-row: 3; justify-self: start; margin-top: var(--s-5); }
+}
+
 /* From stone to object: three real photographs of one way -- the stone, its
    cutting, the finished piece -- laid like prints on a table. The cards share
    one size (4:5); each lies over the one before by a seventh of its width and
@@ -945,6 +975,14 @@ h3 { font-size: var(--fs-h3); }
 .catalog-head .catalog-filter { grid-column: 1 / -1; }
 .catalog-filter:empty { display: none; }
 .catalog-host { padding-bottom: var(--section); }
+/* «Наши работы» (raboty.html): the catalogue's head over the direction pages' gallery. The line to a
+   direction's page holds its room while «Все» is chosen, so the photos do not jump under the chips. */
+.works-head { padding-bottom: var(--s-5); }
+.works-ask, .works-lead { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+@media (hover: hover) { .works-ask:hover, .works-lead:hover { text-decoration-color: currentColor; } }
+.works-ask { display: inline-block; margin-top: 6px; }
+.works-lead { display: inline-block; margin-top: var(--s-5); font-size: 15px; line-height: 24px; }
+.works-lead[hidden] { display: inline-block; visibility: hidden; }
 .stock-filter { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-6); }
 .stock-chip {
   display: inline-flex; align-items: center; gap: var(--s-2); height: 40px; padding: 0 16px; border: 0; border-radius: 999px;
@@ -1311,9 +1349,10 @@ h2.stone-advice-title { font-size: var(--fs-h2); font-weight: 500; letter-spacin
 .stone-card-media {
   display: block; aspect-ratio: 1; border-radius: var(--radius-m); overflow: hidden;
   background: var(--surface-sunk); margin-bottom: var(--s-2);
-  box-shadow: inset 0 0 0 1px rgba(28, 29, 27, 0.06);
   transition: box-shadow var(--dur-fast);
 }
+/* The edge is drawn over the photo (2026-12-26: under it nobody saw it, and a white stone melted into the page). */
+.stone-card-media::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(28, 29, 27, 0.14); pointer-events: none; }
 .stone-card-media img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s var(--ease); }
 @media (hover: hover) { .stone-card-media img { will-change: transform; } .stone-card:hover .stone-card-media img { transform: scale(1.03); } }
 .stone-card[aria-pressed="true"] .stone-card-media { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--accent); }
@@ -1946,7 +1985,11 @@ main .offer-talk .offer-noscript a { color: var(--on-dark); }
   color: var(--link); text-decoration: underline; text-decoration-thickness: 1px;
   text-underline-offset: 3px; text-decoration-color: rgba(47, 93, 80, 0.35);
 }
-@media (hover: hover) { .legal-page a:hover { text-decoration-color: currentColor; } }
+.legal-choice {
+  padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+@media (hover: hover) { .legal-page a:hover, .legal-choice:hover { text-decoration-color: currentColor; } }
 .legal-page a[href^="tel:"] { white-space: nowrap; }
 
 /* ---- Liquid glass (2026-10-10, the owner's choice: .claude/concepts/liquid-glass.html) ----
@@ -1974,6 +2017,7 @@ main .offer-talk .offer-noscript a { color: var(--on-dark); }
 /* ---- Responsive -------------------------------------------------------------- */
 @media (max-width: 900px) {
   .portfolio-grid { --row-h: 230px; }
+  .works-ask { margin: 0 0 0 var(--s-4); }
   /* The address first, the map under it. */
   .contacts-layout { grid-template-columns: 1fr; }
   .home-contacts { grid-template-columns: 1fr; }
@@ -2088,17 +2132,48 @@ main .offer-talk .offer-noscript a { color: var(--on-dark); }
 /* The section pages' own text (2026-12-21): what to know, what the price counts, how an order goes,
    questions. Plain reading column below the stone catalogue, above the request form. */
 .section-text { max-width: var(--measure); margin: 0 auto; padding: 0 var(--gutter) var(--section); }
-.section-text-body { max-width: 46rem; }
-.section-text-intro { margin-bottom: var(--s-6); font-size: 18px; line-height: 1.6; color: var(--ink); }
-.section-text h2 { margin: var(--s-6) 0 var(--s-3); font-size: var(--fs-h3); line-height: 1.2; }
-.section-text h3 { margin: var(--s-4) 0 var(--s-1); font-family: inherit; font-size: 16px; font-weight: 600; letter-spacing: 0; line-height: 1.4; }
-.section-text p, .section-text li { font-size: 16px; line-height: 1.65; color: var(--ink-soft); }
-.section-text ul, .section-text ol { display: grid; gap: var(--s-2); padding-left: 1.3em; }
-.section-text ul { list-style: disc; }
-.section-text ol { list-style: decimal; }
-.section-text p + p { margin-top: var(--s-2); }
-.section-text ol + p, .section-text ul + p { margin-top: var(--s-3); }
-@media (max-width: 600px) {
-  .section-text-intro { font-size: 17px; margin-bottom: var(--s-5); }
-  .section-text h2 { margin-top: var(--s-5); }
+.section-text-intro { max-width: 46rem; text-wrap: pretty; margin-bottom: var(--s-7); font-size: 18px; line-height: 1.6; color: var(--ink); }
+.section-text h2 { margin: 0 0 var(--s-3); font-size: var(--fs-h3); line-height: 1.2; }
+.section-text h3 { font-family: inherit; font-size: 16px; font-weight: 600; letter-spacing: 0; line-height: 1.4; }
+.section-text p, .section-text li { font-size: 16px; line-height: 1.6; color: var(--ink-soft); }
+.section-text .section-text-intro { font-size: 18px; color: var(--ink); }
+/* The same words in a shape one can take in (2026-12-26, the owner's design audit: a column of text with an
+   empty half beside it). Two columns, the order as five steps, the questions as lines that open: their
+   answers stay in the page, so search reads them. */
+.section-text-two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s-6) var(--s-8, 64px); }
+.section-text-two ul { list-style: disc; display: grid; gap: var(--s-2); padding-left: 1.2em; }
+.section-text-two li::marker { color: var(--accent); }
+.section-text-way { margin-top: var(--s-7); }
+.section-text-way h2 { margin-bottom: var(--s-4); }
+.section-text-way ol { list-style: none; counter-reset: way; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-5); }
+.section-text-way li { position: relative; counter-increment: way; font-size: 15px; line-height: 1.5; }
+.section-text-way li::before {
+  content: counter(way); display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-bottom: var(--s-3);
+  border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.section-text-way li:not(:last-child)::after { content: ''; position: absolute; top: 16px; left: 44px; right: calc(-1 * var(--s-5) + 12px); height: 1px; background: var(--line-strong); }
+.section-text-way ol + p { margin-top: var(--s-4); font-size: var(--fs-small); }
+.section-text-faq { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: var(--s-4) var(--s-6); margin-top: var(--s-7); }
+.section-text-q { border-top: 1px solid var(--line-strong); }
+.section-text-q:last-child { border-bottom: 1px solid var(--line-strong); }
+.section-text-q > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: 56px; padding: var(--s-2) 0; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+.section-text-q > summary::-webkit-details-marker { display: none; }
+.section-text-q > summary::after {
+  content: ''; flex: none; width: 12px; height: 12px; transition: transform var(--dur-fast);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%231c1d1b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+.section-text-q[open] > summary::after { transform: rotate(180deg); }
+.section-text-q > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+@media (hover: hover) { .section-text-q > summary:hover h3 { color: var(--accent); } }
+.section-text-q > p { max-width: 42rem; padding: 0 var(--s-6) var(--s-4) 0; }
+@media (max-width: 900px) {
+  .section-text .section-text-intro { margin-bottom: var(--s-6); font-size: 17px; }
+  .section-text-two, .section-text-faq { grid-template-columns: minmax(0, 1fr); }
+  .section-text-faq { gap: 0; }
+  .section-text-way, .section-text-faq { margin-top: var(--s-6); }
+  .section-text-way ol { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .section-text-way li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--s-3); padding-bottom: var(--s-4); font-size: 16px; }
+  .section-text-way li > * { grid-column: 2; }
+  .section-text-way li::before { margin: 0; }
+  .section-text-way li:not(:last-child)::after { top: 36px; bottom: 4px; left: 16px; right: auto; width: 1px; height: auto; }
 }

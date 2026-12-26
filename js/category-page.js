@@ -11,8 +11,8 @@
 // in this site). Each card shows the stone's price per m2 «от …». The gallery has
 // the configurator's own filters (2026-10-10): «Страна», «Тип», «Цвет» -- pills
 // opening lists to tick, any number at once -- «Цена» «от … до …» (price_from:
-// the cheapest slab, js/price-filter.js), «Сбросить», and the sort «Цвет» (the
-// gradient, the index's tone, from the photos) / «A-Z» / «Цена ↑». The price of a piece, its sizes and every other part of the
+// the cheapest slab, js/price-filter.js), «Сбросить», and the sort «Витрина» (SHOWCASE below: the
+// default) / «Цвет» (the gradient, the index's tone, from the photos) / «A-Z» / «Цена ↑». The price of a piece, its sizes and every other part of the
 // configuration live only in the configurator; this page never loads calculator code.
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) {
@@ -75,6 +75,17 @@
     return same.length === 1 ? same[0] : null;
   }
 
+  // The stone of a shared link (kamen.html?stone=<id>, js/stone-view.js stoneUrl), or ''.
+  function linkedStone(search) {
+    try { return (new URLSearchParams(search || '').get('stone') || '').slice(0, 120); } catch (e) { return ''; }
+  }
+  // This page's address with the open stone in it, or without one; the rest of it stays.
+  function stoneAddress(href, id) {
+    const url = new URL(href);
+    if (id) url.searchParams.set('stone', id); else url.searchParams.delete('stone');
+    return url.pathname + url.search + url.hash;
+  }
+
   // A filter's choices: every value the stones have, in alphabetical order (as the configurator lists them).
   function listOptions(stones, field) {
     const values = new Set();
@@ -95,12 +106,28 @@
       (!q || norm(s.name).includes(q) || norm(s.type).includes(q)));
   }
 
-  // 'tone-asc' | 'tone-desc' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc'; a
+  // «Витрина», the order a gallery opens in (2026-12-26, the owner's design audit: by colour the first
+  // screens were white stone on a pale page, ten of the first 24 man-made): natural stones of every
+  // colour first, light and dark in turns, chosen by eye from their photos; then all the others by
+  // colour. A stone that leaves the catalogue is simply skipped. To change the first screen, change this list.
+  const SHOWCASE = [
+    'calacatta-picasso', 'jade-royal', 'crystal-portoro', 'patagonia', 'azul-bahia', 'onice-miele',
+    'rosso-laguna', 'calacatta-borghini', 'sahara-noir', 'onice-blue', 'bidasar-brown', 'verde-luana',
+    'panda', 'travertine-autumn', 'amazon-green', 'notre-dame', 'black-taurus', 'calacatta-oyster',
+    'amo-rose', 'copacabana-7', 'desert-silk', 'opera', 'cremo-ondulato', 'jacaranda-6',
+  ];
+
+  // 'show-asc' (the showcase) | 'tone-asc' | 'tone-desc' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc'; a
   // stone without a place in the gradient or a price always last, whichever way it runs.
   function sortStones(stones, key) {
     const [field, dir] = (key || 'name-asc').split('-');
     const k = dir === 'desc' ? -1 : 1;
     const byName = (a, b) => a.name.localeCompare(b.name, 'ru');
+    if (field === 'show') {
+      const place = new Map(SHOWCASE.map((id, i) => [id, i]));
+      const lead = stones.filter(s => place.has(s.id)).sort((a, b) => place.get(a.id) - place.get(b.id));
+      return lead.concat(sortStones(stones.filter(s => !place.has(s.id)), 'tone-asc'));
+    }
     if (field === 'tone') {
       return stones.slice().sort((a, b) => (a.tone == null) - (b.tone == null) || (a.tone - b.tone) * k || byName(a, b));
     }
@@ -126,7 +153,7 @@
   // The stone window (js/stone-view.js, shared with the configurator's stone picker) and its facts.
   const { STONE_SLABS_URL, neighbour, inStock, priceSpan, stockDate } = StoneView;
 
-  const SORT_LABELS = { 'tone-asc': 'Цвет', 'tone-desc': 'Цвет ↓', 'name-asc': 'A-Z', 'name-desc': 'Z-A', 'price-asc': 'Цена ↑', 'price-desc': 'Цена ↓' };
+  const SORT_LABELS = { 'show-asc': 'Витрина', 'tone-asc': 'Цвет', 'tone-desc': 'Цвет ↓', 'name-asc': 'A-Z', 'name-desc': 'Z-A', 'price-asc': 'Цена ↑', 'price-desc': 'Цена ↓' };
 
   // The configurator with only a stone (the page «Камень», kamen.html: no product of its own;
   // the configurator picks the stone and leaves the product to the client).
@@ -134,7 +161,7 @@
   const stoneOnlyUrl = stoneId => CONFIGURATOR + (stoneId ? '?stone=' + encodeURIComponent(stoneId) : '');
 
   // productKey: the direction page's product, or null on «Камень». options.firstTypes: the types
-  // that lead the gallery in its colour order (the default); «A-Z» and «Цена» stay plain.
+  // that lead the gallery in «Витрина» (the default) and in its colour order; «A-Z» and «Цена» stay plain.
   function init(productKey, options) {
     const firstTypes = (options && options.firstTypes) || [];
     const buildUrl = stoneId => (productKey ? ShowroomData.buildConfiguratorUrl(productKey, stoneId) : stoneOnlyUrl(stoneId));
@@ -149,7 +176,7 @@
     let stones = [];
     let filtered = [];
     let shown = 0;
-    const state = { types: [], countries: [], colors: [], price: null, sort: 'tone-asc' };
+    const state = { types: [], countries: [], colors: [], price: null, sort: 'show-asc' };
     let selected = null;
 
     cta.href = buildUrl(null);
@@ -215,8 +242,13 @@
     // its action leads to the configurator with this stone; its note to this page's request.
     let view = null;
     const canView = StoneView.canView;
+    // While the window is open the page's address is the stone's, so the address line can be sent too.
+    function putAddress(id) {
+      if (window.history && window.history.replaceState) window.history.replaceState(window.history.state, '', stoneAddress(window.location.href, id));
+    }
     function openView(stone, viaKeys) {
-      if (!view) view = StoneView.create({ list: () => filtered, action: { label: 'Рассчитать в конфигураторе', href: s => buildUrl(s.id) }, offer: true });
+      if (!view) view = StoneView.create({ list: () => filtered, action: { label: 'Рассчитать в конфигураторе', href: s => buildUrl(s.id) }, offer: true,
+        onShow: s => putAddress(s.id), onClose: () => putAddress('') });
       view.open(stone, viaKeys);
     }
 
@@ -296,7 +328,7 @@
     function apply() {
       const query = search.value;
       filtered = sortStones(filterStones(stones, Object.assign({ query }, state)), state.sort);
-      if (state.sort.startsWith('tone-')) filtered = typesFirst(filtered, firstTypes);
+      if (/^(show|tone)-/.test(state.sort)) filtered = typesFirst(filtered, firstTypes);
       grid.innerHTML = '';
       shown = 0;
       status.textContent = filtered.length ? 'Камней: ' + filtered.length : 'Ничего не найдено';
@@ -386,18 +418,20 @@
       return { box: dd.box, reset() { control.reset(); state.price = null; update(); dd.close(); } };
     }
 
-    // «Цвет» / «A-Z» / «Цена ↑»: one of three; the chosen one again turns its direction.
+    // «Витрина» / «Цвет» / «A-Z» / «Цена ↑»: one of four; the chosen one again turns its direction
+    // («Витрина» has only one).
     function sortControl() {
       const box = el('div', 'stone-sort');
       box.setAttribute('role', 'group');
       box.setAttribute('aria-label', 'Сортировка');
-      const buttons = ['tone', 'name', 'price'].map(field => {
+      const buttons = ['show', 'tone', 'name', 'price'].map(field => {
         const b = el('button', 'stone-sort-btn');
         b.type = 'button';
         b.dataset.field = field;
         b.dataset.dir = 'asc';
         b.addEventListener('click', () => {
           const [current] = state.sort.split('-');
+          if (current === field && field === 'show') return;
           if (current === field) b.dataset.dir = b.dataset.dir === 'asc' ? 'desc' : 'asc';
           else buttons.forEach(x => { x.dataset.dir = 'asc'; });
           state.sort = field + '-' + b.dataset.dir;
@@ -495,8 +529,10 @@
         if (query) search.value = query;
         apply();
         ready();
-        const linked = exactStone(stones, query);
+        const shared = linkedStone(window.location && window.location.search);
+        const linked = shared ? stones.find(s => s.id === shared) : exactStone(stones, query);
         if (linked && canView()) openView(linked);
+        else if (shared && !linked) status.textContent = 'Камня по этой ссылке уже нет в каталоге. Посмотрите, что есть сейчас.';
       })
       .catch(() => {
         grid.innerHTML = '';
@@ -508,5 +544,5 @@
       });
   }
 
-  return { STONE_INDEX_URL, STONE_SLABS_URL, neighbour, inStock, priceSpan, stockDate, STONE_IMAGE_BASE, PAGE_SIZE, SORT_LABELS, ARTIFICIAL_TYPES, isArtificial, linkedQuery, exactStone, normalizeStones, listOptions, filterStones, sortStones, typesFirst, hasActiveFilters, stoneOnlyUrl, init };
+  return { STONE_INDEX_URL, STONE_SLABS_URL, neighbour, inStock, priceSpan, stockDate, STONE_IMAGE_BASE, PAGE_SIZE, SHOWCASE, SORT_LABELS, ARTIFICIAL_TYPES, isArtificial, linkedQuery, exactStone, linkedStone, stoneAddress, normalizeStones, listOptions, filterStones, sortStones, typesFirst, hasActiveFilters, stoneOnlyUrl, init };
 });

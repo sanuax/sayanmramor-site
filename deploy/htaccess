@@ -56,7 +56,9 @@ AddType application/manifest+json .webmanifest
     RewriteRule ^privacy-policy\.php$ /privacy.html [R=301,L,NC]
     RewriteRule ^contacts(/.*)?$ /#contacts [R=301,L,NE,NC]
     RewriteRule ^about(/.*)?$ /#about [R=301,L,NE,NC]
-    RewriteRule ^(portfolio|blog|qr|search|personal|auth|test)(/.*)?$ / [R=301,L,NC]
+    # the old «Портфолио»: our works, not the home page (2026-12-26)
+    RewriteRule ^portfolio(/.*)?$ /raboty.html [R=301,L,NC]
+    RewriteRule ^(blog|qr|search|personal|auth|test)(/.*)?$ / [R=301,L,NC]
     RewriteRule ^(index|auth|404)\.php$ / [R=301,L,NC]
 </IfModule>
 

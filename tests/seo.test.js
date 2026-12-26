@@ -10,7 +10,7 @@ const path = require('node:path');
 const site = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(site, p), 'utf8');
 const categories = fs.readdirSync(path.join(site, 'categories')).map(f => 'categories/' + f);
-const pages = ['index.html', 'kamen.html', 'katalog.html', 'showroom.html', 'privacy.html', 'soglasie.html'].concat(categories);
+const pages = ['index.html', 'kamen.html', 'katalog.html', 'raboty.html', 'showroom.html', 'privacy.html', 'soglasie.html'].concat(categories);
 const meta = (html, re) => (html.match(re) || [])[1];
 const title = h => meta(h, /<title>([^<]*)<\/title>/);
 const desc = h => meta(h, /<meta name="description" content="([^"]*)"/);
@@ -93,6 +93,8 @@ test('every section page has its own text: what matters, what to give for the pr
     assert.equal((block.match(/<h2[ >]/g) || []).length, 4, p);
     assert.match(block, /<h2[^>]*>Как проходит заказ<\/h2>[\s\S]*<ol>/, p);
     assert.match(block, /<h2[^>]*>Частые вопросы<\/h2>[\s\S]*<h3>/, p);
+    // 2026-12-26 (the owner's design audit): each question is a line that opens; its answer stays in the page for search.
+    assert.equal((block.match(/<details class="section-text-q">\s*<summary><h3>[^<]+<\/h3><\/summary>\s*<p>[^<]+<\/p>\s*<\/details>/g) || []).length, (block.match(/<h3>/g) || []).length, p);
     assert.doesNotMatch(block, /—|проверьте/i, p);
     const next = ['price-path', 'stone-section', 'offer-band'].map(c => h.indexOf('<section class="' + c)).filter(i => i >= 0);
     assert.ok(h.indexOf('<section class="section-text"') < Math.min(...next), p + ': the text stands above the stone catalogue (and its price block), before the request form (2026-12-21, the owner)');

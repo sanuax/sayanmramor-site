@@ -23,3 +23,11 @@
 |---|---|---|
 | Камень | `data/images/amazonite.webp` конфигуратора (Amazonite; до 2026-11-04 был Black Marquina) | `t-kamen.webp` |
 | Готовые изделия | `assets/products/rakushka-01/1.webp` (до 2026-11-04 была ваза vaza-01) | `t-katalog.webp` |
+
+## «Работы» (строка телефонного меню)
+
+2026-12-26, вместе со страницей `raboty.html`. Кадр по центру, 168×168, Pillow Lanczos, WebP 82, без метаданных.
+
+| Строка | Исходник | Файл |
+|---|---|---|
+| Работы | `assets/portfolio/014.webp` | `t-raboty.webp` |

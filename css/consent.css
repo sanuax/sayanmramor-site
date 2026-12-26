@@ -1,7 +1,7 @@
 /* css/consent.css -- the cookie notice (js/consent.js): the first visit only, until «Принять»
-   (the owner, 2026-11-08). A quiet card at the foot of the screen, over the configure bar and the
-   header, under the photo viewer. Its own file, as css/picks.css: the site's pages, the showroom
-   and the configurator all link it, so every var() carries the site's value as a fallback (the
+   or «Отказаться» (the owner, 2026-11-08; the second answer 2026-12-26). A quiet card at the foot of the screen, over the header, under
+   the photo viewer, and never over a page's own next step (see the end). Its own file, as
+   css/picks.css: the site's pages, the showroom and the configurator all link it, so every var() carries the site's value as a fallback (the
    configurator does not load css/tokens.css).
    Glass as the header's (2026-11-08, the owner: «как шапку»): the same see-through, blur and edge,
    light over a light page and dark over a dark one -- js/consent.js asks the header's own tone check
@@ -44,21 +44,51 @@
 .cookie-note-text { margin: 0; flex: 1 1 auto; font: inherit; color: inherit; }
 .cookie-note-text a { color: var(--note-link); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
 @media (hover: hover) { .cookie-note-text a:hover { text-decoration-color: currentColor; } }
-.cookie-note-ok {
-  flex: none; height: 44px; min-width: 0; margin: 0; padding: 0 24px; border: 0; border-radius: var(--radius-btn, 6px);
-  background: var(--accent, #2a5446); color: #fff; font: inherit; font-weight: 600; cursor: pointer; box-shadow: none;
-  transition: background-color var(--dur-fast, 150ms) var(--ease-out, ease-out), transform var(--dur-fast, 150ms) var(--ease-out, ease-out);
+.cookie-note-row { flex: none; display: flex; gap: 8px; }
+.cookie-note-btn {
+  height: 44px; min-width: 0; margin: 0; padding: 0 20px; border: 1px solid transparent; border-radius: var(--radius-btn, 6px);
+  font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: none;
+  transition: background-color var(--dur-fast, 150ms) var(--ease-out, ease-out), border-color var(--dur-fast, 150ms) var(--ease-out, ease-out), transform var(--dur-fast, 150ms) var(--ease-out, ease-out);
 }
-@media (hover: hover) { .cookie-note-ok:hover { background: var(--accent-hover, #1f4036); } }
-.cookie-note-ok:active { transform: scale(0.97); }
-.cookie-note-ok:focus-visible { outline: 2px solid var(--accent, #2a5446); outline-offset: 2px; }
+.cookie-note-btn.is-yes { background: var(--accent, #2a5446); color: #fff; }
+.cookie-note-btn.is-no { background: transparent; border-color: color-mix(in srgb, currentColor 34%, transparent); color: inherit; }
+@media (hover: hover) {
+  .cookie-note-btn.is-yes:hover { background: var(--accent-hover, #1f4036); }
+  .cookie-note-btn.is-no:hover { border-color: currentColor; }
+}
+.cookie-note-btn:active { transform: scale(0.97); }
+.cookie-note-btn:focus-visible { outline: 2px solid var(--note-link); outline-offset: 2px; }
 @media (max-width: 600px) {
   .cookie-note {
     left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto;
-    flex-direction: column; align-items: stretch; gap: 12px; padding: 16px;
+    flex-direction: column; align-items: stretch; gap: 12px; padding: 14px;
   }
-  .cookie-note-ok { height: 48px; }
+  .cookie-note-row { display: grid; grid-template-columns: 1fr 1fr; }
 }
+/* The configurator: a narrow card, as wide as the price card over it, above the 3D's row of views. */
+body.scene .cookie-note { left: 18px; bottom: 92px; width: 300px; flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 16px; font-size: 13px; }
+body.scene .cookie-note-row { display: grid; grid-template-columns: 1fr 1fr; }
+body.scene .cookie-note-btn { padding: 0 8px; }
+/* The configurator («Сцена») on a phone: its bottom row is «Далее», and the card lay on it (the
+   owner's audit, 2026-12-26). Here the card hangs under the top bar, over the 3D, and beneath the
+   steps' sheet (z-index 10 there): pulled up, the sheet simply covers it. Solid, as the 3D's own
+   words stand behind it. While the products are being chosen their window takes the whole screen,
+   so the card goes back to the foot and the window ends above it. */
+@media (max-width: 900px) {
+  body.scene .cookie-note {
+    top: calc(var(--scene-top, 64px) + 2px); bottom: auto; left: 10px; right: 10px; z-index: 9; width: auto;
+    gap: 10px; padding: 12px 14px; --note-bg: var(--note-solid); line-height: 1.4;
+  }
+  body.scene:has(.cookie-note:not(.is-leaving)) .scene-empty { visibility: hidden; }   /* the hint in the empty 3D: half of it would show under the card */
+  body.scene:is(.scene-products-open, :not(:has(.configurator-columns.has-product))) .cookie-note {
+    top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  }
+  body.scene:is(.scene-products-open, :not(:has(.configurator-columns.has-product))):has(.cookie-note) .configurator > .scene-products {
+    max-height: calc(100dvh - var(--scene-top, 64px) - 150px - env(safe-area-inset-bottom, 0px));
+  }
+}
+/* The site's own bar at the foot («Рассчитать»): the card stands above it, not on it. */
+body:has(.configure-bar.is-shown:not(.is-aside)) .cookie-note { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 @media (prefers-reduced-motion: reduce) {
   .cookie-note { transform: none; }
 }

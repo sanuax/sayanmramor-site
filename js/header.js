@@ -41,6 +41,7 @@
   const NAV_PLACES = {
     'Камень': { photo: 't-kamen.webp', note: 'Мрамор, оникс, кварцит, гранит' },
     'Готовые изделия': { photo: 't-katalog.webp', note: 'Ванны, столы, консоли, вазы' },
+    'Работы': { photo: 't-raboty.webp', row: true, note: 'Лестницы, камины, кухни, ванные' },
     'Контакты': { note: 'Ивантеевка, +7 (495) 215-51-45' },
   };
   // The bottom inset of a computed inset() clip: «inset(0px 0px 312.5px round 28px)» -> 312.5.
@@ -196,10 +197,11 @@
       const name = a.textContent.trim(), place = NAV_PLACES[name];
       if (!place) return;
       a.textContent = '';
-      a.classList.add('nav-place', place.photo ? 'is-tile' : 'is-row');
+      const tile = place.photo && !place.row;
+      a.classList.add('nav-place', tile ? 'is-tile' : 'is-row');
       if (place.photo) {
         const i = make('img', 'nav-place-pic');
-        i.src = NAV_ASSETS + place.photo; i.alt = ''; i.width = 440; i.height = 476; i.loading = 'lazy'; i.decoding = 'async';
+        i.src = NAV_ASSETS + place.photo; i.alt = ''; i.width = tile ? 440 : 168; i.height = tile ? 476 : 168; i.loading = 'lazy'; i.decoding = 'async';
         a.append(i);
       } else {
         a.append(make('span', 'nav-place-pic'));
